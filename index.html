@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صيدلية أسيل الدواء الطبية</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;font-family:system-ui,Tahoma}body{margin:0;background:#f4f7f5;padding-bottom:95px;color:#123}
+header{position:sticky;top:0;z-index:50;background:#fff;display:flex;align-items:center;gap:8px;padding:10px 12px;box-shadow:0 2px 10px #0001}
+.logo{width:44px;height:44px;border-radius:12px;background:#00a651;color:#fff;display:grid;place-items:center;font-size:24px;font-weight:900}
+header h1{font-size:16px;margin:0;line-height:1.3}header small{color:#666;font-size:11px}
+.sp{flex:1}.hbtn{border:1px solid #ddd;background:#fff;border-radius:20px;padding:8px 12px;cursor:pointer;font-weight:700}
+#bell{position:relative;font-size:22px;cursor:pointer}#bell b{position:absolute;top:-6px;right:-6px;background:#e63946;color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:50%;display:none;place-items:center}
+.locbar{display:flex;align-items:center;gap:8px;background:#e8f5ee;margin:10px 12px;padding:10px;border-radius:12px;font-weight:700}
+.locbar button{margin-inline-start:auto;border:0;background:#00a651;color:#fff;border-radius:8px;padding:8px 12px;cursor:pointer}
+.hero{margin:10px 12px;background:linear-gradient(135deg,#00a651,#073b4c);color:#fff;border-radius:18px;padding:18px}
+.hero h2{margin:0 0 6px}.hero button{border:0;background:#fff;color:#073b4c;padding:10px 18px;border-radius:20px;font-weight:900;cursor:pointer}
+.cats{display:flex;gap:8px;overflow:auto;padding:4px 12px}.cats button{white-space:nowrap;border:1px solid #ddd;background:#fff;border-radius:20px;padding:8px 14px;cursor:pointer}.cats button.on{background:#00a651;color:#fff;border-color:#00a651}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px}
+.card{background:#fff;border-radius:16px;padding:10px;box-shadow:0 2px 10px #0001;cursor:pointer}
+.card img{width:100%;height:110px;object-fit:cover;border-radius:10px}.card h3{font-size:14px;margin:8px 0 4px}.price{font-weight:900;color:#00a651}
+.qty{display:flex;align-items:center;gap:6px;margin-top:8px}.qty button{width:30px;height:30px;border-radius:50%;border:1px solid #00a651;background:#fff;font-size:18px;cursor:pointer}
+.add{width:100%;margin-top:8px;border:0;background:#00a651;color:#fff;padding:10px;border-radius:10px;font-weight:900;cursor:pointer}
+section{display:none;padding:0 12px}section.on{display:block}
+.row{background:#fff;border-radius:14px;padding:12px;margin:10px 0;display:flex;align-items:center;gap:10px}
+.row .qty{margin:0}.row button{cursor:pointer}
+.coupon{border:2px dashed #00a651}
+nav{position:fixed;bottom:0;right:0;left:0;background:#fff;display:grid;grid-template-columns:repeat(5,1fr);box-shadow:0 -2px 12px #0002;z-index:60}
+nav button{border:0;background:none;padding:10px 2px;font-size:12px;cursor:pointer}nav button.on{color:#00a651;font-weight:900}
+.modal{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:100;padding:14px}
+.modal .box{background:#fff;width:min(480px,100%);max-height:92vh;overflow:auto;border-radius:18px;padding:16px}
+input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0}
+.big{width:100%;border:0;background:#00a651;color:#fff;padding:13px;border-radius:12px;font-weight:900;cursor:pointer;margin-top:8px}
+.danger{background:#e63946}.ghost{background:#eee;color:#222}
+#map{height:260px;border-radius:12px}
+#toast{position:fixed;top:70px;right:12px;left:12px;background:#123;color:#fff;padding:13px;border-radius:12px;text-align:center;z-index:200;display:none;font-weight:800}
+#side{position:fixed;top:0;right:-300px;width:280px;height:100%;background:#fff;z-index:120;box-shadow:-4px 0 20px #0003;transition:.3s;padding:16px;overflow:auto}
+#side.open{right:0}#side a,#side button{display:block;width:100%;text-align:start;border:0;background:none;padding:11px 4px;font-size:15px;cursor:pointer;border-bottom:1px solid #eee}
+.count{color:#e63946;font-weight:900}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="side">
+<button onclick="closeSide()">✕ <span data-t="close">إغلاق</span></button>
+<b data-t="cats">الأقسام</b><div id="sideCats"></div>
+<button onclick="openWhats()">💬 <span data-t="wa">تواصل واتساب</span></button>
+<button onclick="openWhats()">📞 <span data-t="contact">تواصل معنا</span></button>
+<button onclick="logout()">🚪 <span data-t="logout">تسجيل خروج</span></button>
+</div>
+
+<header>
+<button class="hbtn" onclick="openSide()">☰</button>
+<div class="logo">✚</div>
+<div><h1 data-t="name">صيدلية أسيل الدواء الطبية</h1><small data-t="slogan">صحتك أمانة وخدمتنا تميزنا</small></div>
+<div class="sp"></div>
+<button class="hbtn" onclick="toggleLang()" id="langBtn">EN</button>
+<button class="hbtn" onclick="openLogin()" data-t="login">تسجيل الدخول</button>
+<div id="bell" onclick="showSec('orders')">🔔<b id="bellN">0</b></div>
+</header>
+
+<div class="locbar">📍 <span id="locTxt" data-t="noLoc">لسه ما حددتش موقعك</span><button onclick="openMap()" data-t="changeLoc">تغيير</button></div>
+
+<!-- HOME -->
+<section id="home" class="on">
+<div class="hero"><h2 data-t="offers">🔥 عروض موسمية</h2><p data-t="offerTxt">خصومات على العناية والفيتامينات</p><button onclick="showSec('home')" data-t="shopNow">تسوق الآن</button></div>
+<div class="cats" id="catBar"></div>
+<div class="grid" id="products"></div>
+</section>
+
+<!-- CART -->
+<section id="cartSec"><h2 data-t="cart">🛒 سلة المشتريات</h2><div id="cartList"></div>
+<div class="row"><b data-t="subtotal">المجموع الفرعي</b><b id="subT" style="margin-inline-start:auto">0 ر.س</b></div>
+<div class="row"><b data-t="discount">الخصم</b><b id="discT" style="margin-inline-start:auto">0 ر.س</b></div>
+<div class="row"><b data-t="total">الإجمالي</b><b id="grandT" style="margin-inline-start:auto">0 ر.س</b></div>
+<button class="big" onclick="goCheckout()" data-t="checkout">إتمام الطلب</button></section>
+
+<!-- CHECKOUT -->
+<section id="checkoutSec"><h2 data-t="checkout">إتمام الطلب</h2><div id="coItems"></div>
+<input id="coName" placeholder="الاسم"><input id="coPhone" placeholder="رقم الجوال">
+<input id="coAddr" placeholder="العنوان بالتفصيل">
+<div class="row">📍 <span id="coLoc"></span><button onclick="openMap()" data-t="changeLoc">تغيير</button></div>
+<label><input type="radio" name="pay" value="كاش عند التوصيل" checked> <span data-t="cash">كاش عند التوصيل</span></label><br>
+<label><input type="radio" name="pay" value="شبكة عند التوصيل"> <span data-t="card">شبكة عند التوصيل</span></label>
+<button class="big" onclick="placeOrder()" data-t="confirmOrder">تأكيد الطلب</button></section>
+
+<!-- ORDERS -->
+<section id="orders"><h2 data-t="myOrders">📦 طلباتي</h2><div id="orderList"></div></section>
+
+<!-- COUPONS -->
+<section id="coupons"><h2 data-t="myCoupons">🎟️ كوبوناتي</h2><div id="couponList"></div></section>
+
+<!-- FAVORITES -->
+<section id="favs"><h2 data-t="favs">❤️ المفضلة</h2><div id="favList" class="grid"></div></section>
+
+<!-- PROFILE -->
+<section id="profile"><h2 data-t="profile">👤 الملف الشخصي</h2>
+<input id="pName" placeholder="الاسم"><input id="pPhone" placeholder="رقم الجوال">
+<div class="row">📍 <span id="pLoc"></span><button onclick="openMap()" data-t="changeLoc">تغيير</button></div>
+<button class="big" onclick="saveProfile()" data-t="save">حفظ</button></section>
+
+<nav>
+<button onclick="showSec('orders')" data-t="orders">📦 طلباتي</button>
+<button onclick="showSec('cartSec')" data-t="cart">🛒 سلة المشتريات</button>
+<button onclick="showSec('coupons')" data-t="coupons">🎟️ كوبوناتي</button>
+<button onclick="showSec('favs')" data-t="favs">❤️ المفضلة</button>
+<button onclick="showSec('profile')" data-t="profile">👤 الملف الشخصي</button>
+</nav>
+
+<!-- PRODUCT -->
+<div class="modal" id="pModal"><div class="box"><button onclick="closeModal('pModal')">✕</button><img id="pmImg" style="width:100%;height:180px;object-fit:cover;border-radius:12px"><h2 id="pmName"></h2><p id="pmDesc"></p><div class="price" id="pmPrice"></div><div class="qty"><button onclick="pmQty(-1)">-</button><b id="pmQ">1</b><button onclick="pmQty(1)">+</button></div><button class="big" onclick="addFromModal()" data-t="addCart">أضف للسلة</button></div></div>
+
+<!-- LOGIN -->
+<div class="modal" id="loginModal"><div class="box"><button onclick="closeModal('loginModal')">✕</button><h2 data-t="login">تسجيل الدخول</h2><input id="lName" placeholder="الاسم"><input id="lPhone" placeholder="رقم الجوال"><button class="big" onclick="openMap()" data-t="pickLoc">📍 تحديد اللوكيشن من الخريطة</button><p id="loginLocTxt">📍 <span data-t="noLoc">لسه ما حددتش موقعك</span></p><button class="big" onclick="doLogin()" data-t="save">حفظ</button></div></div>
+
+<!-- MAP -->
+<div class="modal" id="mapModal"><div class="box"><button onclick="closeModal('mapModal')">✕</button><h3 data-t="pickLoc">حدد موقعك من الخريطة</h3><div id="map"></div><p data-t="dragPin">حرّك الدبوس بايدك للمكان الصح</p><button class="big" onclick="useMyLoc()" data-t="myLoc">📍 تحديد موقعي الحالي</button><button class="big" onclick="saveLoc()" data-t="saveLoc">حفظ اللوكيشن</button></div></div>
+
+<script>
+let lang=localStorage.getItem('aseelLang')||'ar';
+let user=JSON.parse(localStorage.getItem('aseelUser')||'null');
+let cart=JSON.parse(localStorage.getItem('aseelCart')||'[]');
+let favs=JSON.parse(localStorage.getItem('aseelFavs')||'[]');
+let custLoc=JSON.parse(localStorage.getItem('aseelLoc')||'null');
+let activeCoupon=JSON.parse(localStorage.getItem('aseelCoupon')||'null');
+let curCat='الكل',curProd=null,curQty=1,mapObj=null,marker=null,tempLoc=null,lastStatus={};
+let settings=JSON.parse(localStorage.getItem('aseelSettings')||'{"lat":26.326,"lng":43.975,"radius":10,"wa":"966500000000"}');
+let T={
+name:{ar:'صيدلية أسيل الدواء الطبية',en:'Aseel Al Dawaa Pharmacy'},slogan:{ar:'صحتك أمانة وخدمتنا تميزنا',en:'Your health is our trust'},
+login:{ar:'تسجيل الدخول',en:'Login'},close:{ar:'إغلاق',en:'Close'},cats:{ar:'الأقسام',en:'Categories'},
+wa:{ar:'تواصل واتساب',en:'WhatsApp'},contact:{ar:'تواصل معنا',en:'Contact us'},logout:{ar:'تسجيل خروج',en:'Logout'},
+noLoc:{ar:'لسه ما حددتش موقعك',en:'Location not set yet'},changeLoc:{ar:'تغيير',en:'Change'},
+offers:{ar:'🔥 عروض موسمية',en:'🔥 Seasonal Offers'},offerTxt:{ar:'خصومات على العناية والفيتامينات',en:'Discounts on care and vitamins'},
+shopNow:{ar:'تسوق الآن',en:'Shop Now'},cart:{ar:'🛒 سلة المشتريات',en:'🛒 Cart'},subtotal:{ar:'المجموع الفرعي',en:'Subtotal'},
+discount:{ar:'الخصم',en:'Discount'},total:{ar:'الإجمالي',en:'Total'},checkout:{ar:'إتمام الطلب',en:'Checkout'},
+cash:{ar:'كاش عند التوصيل',en:'Cash on delivery'},card:{ar:'شبكة عند التوصيل',en:'Card on delivery'},
+confirmOrder:{ar:'تأكيد الطلب',en:'Confirm Order'},myOrders:{ar:'📦 طلباتي',en:'📦 My Orders'},myCoupons:{ar:'🎟️ كوبوناتي',en:'🎟️ My Coupons'},
+favs:{ar:'❤️ المفضلة',en:'❤️ Favorites'},profile:{ar:'👤 الملف الشخصي',en:'👤 Profile'},save:{ar:'حفظ',en:'Save'},
+addCart:{ar:'أضف للسلة',en:'Add to Cart'},pickLoc:{ar:'📍 تحديد اللوكيشن من الخريطة',en:'📍 Pick location on map'},
+dragPin:{ar:'حرّك الدبوس بايدك للمكان الصح',en:'Drag the pin to the right place'},myLoc:{ar:'📍 تحديد موقعي الحالي',en:'📍 Use my current location'},
+saveLoc:{ar:'حفظ اللوكيشن',en:'Save Location'},orders:{ar:'📦 طلباتي',en:'📦 Orders'},coupons:{ar:'🎟️ كوبوناتي',en:'🎟️ Coupons'}
+};
+let PRODUCTS=[
+{id:1,ar:'أبتاميل حليب أطفال',en:'Aptamil Baby Milk',price:85,cat:'أطفال',catEn:'Kids',desc:{ar:'حليب أطفال متكامل للمرحلة الأولى',en:'Complete baby milk for stage 1'},img:'https://images.unsplash.com/photo-1519689680058-324335c77eba?w=500'},
+{id:2,ar:'بانادول مسكن',en:'Panadol Pain Relief',price:12,cat:'أدوية',catEn:'Medicines',desc:{ar:'مسكن وخافض حرارة',en:'Pain reliever and fever reducer'},img:'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500'},
+{id:3,ar:'فيتامين سي 1000',en:'Vitamin C 1000',price:45,cat:'فيتامينات',catEn:'Vitamins',desc:{ar:'يدعم المناعة والطاقة',en:'Supports immunity and energy'},img:'https://images.unsplash.com/photo-1550572017-edd951b55104?w=500'},
+{id:4,ar:'كريم مرطب للبشرة',en:'Skin Moisturizing Cream',price:60,cat:'العناية',catEn:'Care',desc:{ar:'ترطيب عميق للبشرة الجافة',en:'Deep hydration for dry skin'},img:'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=500'},
+{id:5,ar:'نيورالاك حليب أطفال',en:'Nuralac Baby Milk',price:78,cat:'أطفال',catEn:'Kids',desc:{ar:'حليب أطفال غني بالعناصر',en:'Baby milk rich in nutrients'},img:'https://images.unsplash.com/photo-1519689680058-324335c77eba?w=500'},
+{id:6,ar:'أوميجا 3',en:'Omega 3',price:95,cat:'فيتامينات',catEn:'Vitamins',desc:{ar:'يدعم القلب والتركيز',en:'Supports heart and focus'},img:'https://images.unsplash.com/photo-1550572017-edd951b55104?w=500'}
+];
+let COUPONS=[{code:'ASEEL10',pct:10,txt:{ar:'خصم 10% على أي طلب',en:'10% off any order'}},{code:'WELCOME15',pct:15,txt:{ar:'خصم 15% لأول طلب',en:'15% off your first order'}}];
+let STATUS_TXT={review:{ar:'الطلب تحت المراجعة',en:'Order under review'},accepted:{ar:'تم قبول الطلب من قبل الصيدلية',en:'Pharmacy accepted your order'},preparing:{ar:'الطلب قيد التحضير',en:'Order is being prepared'},onway:{ar:'الطلب في الطريق',en:'Order on the way'},delivered:{ar:'تم تسليم الطلب',en:'Order delivered'},cancelled:{ar:'تم إلغاء الطلب',en:'Order cancelled'},rejected:{ar:'تم رفض الطلب',en:'Order rejected'},timeout:{ar:'تم إلغاء الطلب لنفاذ الوقت المحدد',en:'Order cancelled - time expired'}};
+
+function $$(id){return document.getElementById(id)}
+function toast(msg){let t=$$('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',3000)}
+function saveAll(){localStorage.setItem('aseelCart',JSON.stringify(cart));localStorage.setItem('aseelFavs',JSON.stringify(favs));localStorage.setItem('aseelCoupon',JSON.stringify(activeCoupon));if(custLoc)localStorage.setItem('aseelLoc',JSON.stringify(custLoc));if(user)localStorage.setItem('aseelUser',JSON.stringify(user))}
+function applyLang(){
+document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';
+$$('langBtn').textContent=lang=='ar'?'EN':'العربية';
+document.querySelectorAll('[data-t]').forEach(el=>{let k=el.dataset.t;if(T[k])el.textContent=T[k][lang]});
+renderCats();renderProducts();renderCart();renderCoupons();renderOrders();
+}
+function toggleLang(){lang=lang=='ar'?'en':'ar';localStorage.setItem('aseelLang',lang);applyLang()}
+function showSec(id){document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));$$(id).classList.add('on');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));window.scrollTo(0,0);if(id=='profile'&&user){$$('pName').value=user.name;$$('pPhone').value=user.phone}if(id=='checkoutSec'){$$('coName').value=user?user.name:'';$$('coPhone').value=user?user.phone:'';$$('coLoc').textContent=custLoc?('📍 '+custLoc.lat.toFixed(4)+', '+custLoc.lng.toFixed(4)):'—'}if(id=='cartSec')renderCart();if(id=='orders')renderOrders()}
+function openSide(){$$('side').classList.add('open')}function closeSide(){$$('side').classList.remove('open')}
+function openWhats(){window.open('https://wa.me/'+settings.wa,'_blank')}
+function logout(){user=null;localStorage.removeItem('aseelUser');toast(lang=='ar'?'تم تسجيل الخروج':'Logged out');applyLang()}
+function renderCats(){
+let cats=['الكل','أدوية','أطفال','العناية','فيتامينات'];
+$$('catBar').innerHTML=cats.map(c=>`<button class="${c==curCat?'on':''}" onclick="setCat('${c}')">${lang=='ar'?c:({الكل:'All','أدوية':'Medicines','أطفال':'Kids','العناية':'Care','فيتامينات':'Vitamins'}[c])}</button>`).join('');
+$$('sideCats').innerHTML=cats.map(c=>`<button onclick="setCat('${c}');closeSide()">${lang=='ar'?c:c}</button>`).join('');
+}
+function setCat(c){curCat=c;renderCats();renderProducts()}
+function renderProducts(){
+let list=PRODUCTS.filter(p=>curCat=='الكل'||p.cat==curCat);
+$$('products').innerHTML=list.map(p=>`<div class="card" onclick="openProd(${p.id})"><img src="${p.img}"><h3>${lang=='ar'?p.ar:p.en}</h3><div class="price">${p.price} ر.س</div><button class="add" onclick="event.stopPropagation();quickAdd(${p.id})">${lang=='ar'?'أضف للسلة':'Add to Cart'}</button><button class="add ghost" onclick="event.stopPropagation();toggleFav(${p.id})">${favs.includes(p.id)?'❤️':'🤍'}</button></div>`).join('');
+$$('favList').innerHTML=PRODUCTS.filter(p=>favs.includes(p.id)).map(p=>`<div class="card" onclick="openProd(${p.id})"><img src="${p.img}"><h3>${lang=='ar'?p.ar:p.en}</h3><div class="price">${p.price} ر.س</div></div>`).join('')||(lang=='ar'?'المفضلة فاضية':'Favorites is empty');
+}
+function openProd(id){curProd=PRODUCTS.find(p=>p.id==id);curQty=1;$$('pmImg').src=curProd.img;$$('pmName').textContent=lang=='ar'?curProd.ar:curProd.en;$$('pmDesc').textContent=curProd.desc[lang];$$('pmPrice').textContent=curProd.price+' ر.س';$$('pmQ').textContent=1;$$('pModal').style.display='grid'}
+function pmQty(d){curQty=Math.max(1,curQty+d);$$('pmQ').textContent=curQty}
+function quickAdd(id){addToCart(id,1)}
+function addFromModal(){addToCart(curProd.id,curQty);closeModal('pModal')}
+function addToCart(id,q){let p=PRODUCTS.find(x=>x.id==id);let ex=cart.find(c=>c.id==id);if(ex)ex.qty+=q;else cart.push({id:id,name:p.ar,nameEn:p.en,price:p.price,qty:q});saveAll();renderCart();toast(lang=='ar'?'✓ اتضاف للسلة':'✓ Added to cart')}
+function toggleFav(id){favs=favs.includes(id)?favs.filter(x=>x!=id):[...favs,id];saveAll();renderProducts()}
+function changeQty(i,d){cart[i].qty+=d;if(cart[i].qty<=0)cart.splice(i,1);saveAll();renderCart()}
+function removeItem(i){cart.splice(i,1);saveAll();renderCart()}
+function renderCart(){
+let sub=cart.reduce((s,c)=>s+c.price*c.qty,0);
+let disc=activeCoupon?Math.round(sub*activeCoupon.pct/100):0;
+$$('cartList').innerHTML=cart.map((c,i)=>`<div class="row"><b>${lang=='ar'?c.name:c.nameEn}</b><span style="margin-inline-start:auto">${c.price*c.qty} ر.س</span><div class="qty"><button onclick="changeQty(${i},-1)">-</button><b>${c.qty}</b><button onclick="changeQty(${i},1)">+</button></div><button onclick="removeItem(${i})">🗑️</button></div>`).join('')||(lang=='ar'?'السلة فاضية':'Cart is empty');
+$$('subT').textContent=sub+' ر.س';$$('discT').textContent='-'+disc+' ر.س';$$('grandT').textContent=(sub-disc)+' ر.س';
+$$('coItems').innerHTML=cart.map(c=>`<div class="row"><b>${lang=='ar'?c.name:c.nameEn} × ${c.qty}</b><b style="margin-inline-start:auto">${c.price*c.qty} ر.س</b></div>`).join('');
+}
+function renderCoupons(){
+$$('couponList').innerHTML=COUPONS.map(c=>`<div class="row coupon"><b>${c.code}</b><span>${c.txt[lang]}</span><button class="big" style="width:auto;margin:0" onclick="useCoupon('${c.code}')">${lang=='ar'?'استخدام الكوبون':'Use Coupon'}</button></div>`).join('');
+}
+function useCoupon(code){activeCoupon=COUPONS.find(c=>c.code==code);saveAll();renderCart();showSec('cartSec');toast(lang=='ar'?'تم تطبيق الكوبون في السلة':'Coupon applied to cart')}
+function openLogin(){$$('loginModal').style.display='grid'}
+function closeModal(id){$$(id).style.display='none'}
+function doLogin(){if(!$$('lName').value||!$$('lPhone').value)return toast(lang=='ar'?'اكتب الاسم ورقم الجوال':'Enter name and phone');user={name:$$('lName').value,phone:$$('lPhone').value};saveAll();closeModal('loginModal');toast(lang=='ar'?'تم تسجيل الدخول':'Logged in')}
+function saveProfile(){user={name:$$('pName').value,phone:$$('pPhone').value};saveAll();toast(lang=='ar'?'تم حفظ بياناتك':'Profile saved')}
+function dist(a,b,c,d){let x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180,h=Math.sin(x/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)**2;return 2*6371*Math.asin(Math.sqrt(h))}
+function outside(lat,lng){return settings.lat&&settings.lng&&dist(+settings.lat,+settings.lng,lat,lng)>+(settings.radius||10)}
+function openMap(){
+$$('mapModal').style.display='grid';
+setTimeout(()=>{
+if(!mapObj){mapObj=L.map('map').setView([custLoc?custLoc.lat:settings.lat,custLoc?custLoc.lng:settings.lng],14);L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{maxZoom:19}).addTo(mapObj);marker=L.marker([custLoc?custLoc.lat:settings.lat,custLoc?custLoc.lng:settings.lng],{draggable:true}).addTo(mapObj);marker.on('dragend',()=>{let p=marker.getLatLng();tempLoc={lat:p.lat,lng:p.lng}})}
+tempLoc=custLoc||{lat:settings.lat,lng:settings.lng};mapObj.invalidateSize();
+},200);
+}
+function useMyLoc(){navigator.geolocation.getCurrentPosition(p=>{tempLoc={lat:p.coords.latitude,lng:p.coords.longitude};marker.setLatLng([tempLoc.lat,tempLoc.lng]);mapObj.setView([tempLoc.lat,tempLoc.lng],15)},()=>toast(lang=='ar'?'اسمح بتحديد الموقع':'Allow location access'))}
+function saveLoc(){
+if(!tempLoc)return;
+if(outside(tempLoc.lat,tempLoc.lng)){toast(lang=='ar'?'الموقع خارج نطاق التوصيل':'Outside delivery area');return}
+custLoc=tempLoc;saveAll();$$('locTxt').textContent='📍 '+custLoc.lat.toFixed(4)+', '+custLoc.lng.toFixed(4);$$('pLoc').textContent=$$('locTxt').textContent;$$('loginLocTxt').textContent=$$('locTxt').textContent;closeModal('mapModal');toast(lang=='ar'?'تم حفظ اللوكيشن':'Location saved');
+}
+function goCheckout(){if(!cart.length)return toast(lang=='ar'?'السلة فاضية':'Cart is empty');if(!user){openLogin();toast(lang=='ar'?'سجّل دخول قبل إتمام الطلب':'Login before checkout');return}showSec('checkoutSec')}
+function placeOrder(){
+if(!user)return openLogin();
+if(!custLoc)return toast(lang=='ar'?'حدد اللوكيشن الأول':'Pick your location first');
+if(outside(custLoc.lat,custLoc.lng))return toast(lang=='ar'?'الموقع خارج نطاق التوصيل':'Outside delivery area');
+let orders=JSON.parse(localStorage.getItem('aseelOrders')||'[]');
+let sub=cart.reduce((s,c)=>s+c.price*c.qty,0);let disc=activeCoupon?Math.round(sub*activeCoupon.pct/100):0;
+orders.unshift({id:Date.now(),name:$$('coName').value||user.name,phone:$$('coPhone').value||user.phone,address:$$('coAddr').value,lat:custLoc.lat,lng:custLoc.lng,payment:document.querySelector('input[name=pay]:checked').value,items:cart.map(c=>({...c})),total:sub-disc,status:'review',created:Date.now()});
+localStorage.setItem('aseelOrders',JSON.stringify(orders));cart=[];activeCoupon=null;saveAll();renderCart();showSec('orders');toast(lang=='ar'?'تم إرسال طلبك ✓':'Order sent ✓');
+}
+function readOrders(){try{return JSON.parse(localStorage.getItem('aseelOrders')||'[]')}catch(e){return[]}}
+function renderOrders(){
+let orders=readOrders();
+$$('orderList').innerHTML=orders.map(o=>{
+let left=o.status=='awaiting'?Math.max(0,Math.round((o.deadline-Date.now())/1000)):0;
+let mm=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+return `<div class="row" style="display:block"><b>${lang=='ar'?'أوردر':'Order'} ${o.id}</b> <span class="count">${STATUS_TXT[o.status]?STATUS_TXT[o.status][lang]:o.status}</span>
+${o.status=='awaiting'?`<p style="color:#e63946;font-weight:800">تم تعديل الطلب لعدم توفر المنتج أو الكمية المطلوبة<br>${lang=='ar'?'قدامك':'You have'} ${mm} ${lang=='ar'?'للموافقة أو الرفض':'to accept or reject'}</p>`:''}
+${o.items.map(i=>`<div>${lang=='ar'?i.name:i.nameEn} × ${i.qty} = ${i.price*i.qty} ر.س</div>`).join('')}
+<b>${lang=='ar'?'الإجمالي':'Total'}: ${o.total} ر.س</b>
+${o.status=='awaiting'?`<div style="display:flex;gap:8px;margin-top:8px"><button class="big" style="margin:0" onclick="answerOrder(${o.id},true)">${lang=='ar'?'موافق':'Accept'}</button><button class="big danger" style="margin:0" onclick="answerOrder(${o.id},false)">${lang=='ar'?'رفض':'Reject'}</button></div>`:''}
+</div>`}).join('')||(lang=='ar'?'لسه ما عملتش أوردرات':'No orders yet');
+}
+function answerOrder(id,ok){let orders=readOrders();let o=orders.find(x=>x.id==id);if(!o||o.status!='awaiting')return;o.status=ok?'accepted':'rejected';localStorage.setItem('aseelOrders',JSON.stringify(orders));renderOrders();toast(ok?(lang=='ar'?'تم قبول الطلب':'Order accepted'):(lang=='ar'?'تم رفض الطلب':'Order rejected'))}
+setInterval(()=>{
+let orders=readOrders(),changed=false;
+orders.forEach(o=>{
+if(o.status=='awaiting'&&o.deadline&&Date.now()>o.deadline){o.status='timeout';changed=true}
+if(lastStatus[o.id]&&lastStatus[o.id]!=o.status){toast('🔔 '+(STATUS_TXT[o.status]?STATUS_TXT[o.status][lang]:o.status))}
+lastStatus[o.id]=o.status;
+});
+if(changed)localStorage.setItem('aseelOrders',JSON.stringify(orders));
+let unread=orders.filter(o=>['review','accepted','preparing','onway','awaiting'].includes(o.status)).length;
+$$('bellN').textContent=unread;$$('bellN').style.display=unread?'grid':'none';
+renderOrders();
+},1000);
+if(custLoc)$$('locTxt').textContent='📍 '+custLoc.lat.toFixed(4)+', '+custLoc.lng.toFixed(4);
+if(user)$$('pLoc').textContent=custLoc?$$('locTxt').textContent:'';
+applyLang();
+</script>
+</body>
+</html>
