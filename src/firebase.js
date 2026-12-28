@@ -1,8 +1,6 @@
 import {initializeApp} from 'firebase/app';
 import {getAuth, connectAuthEmulator, onIdTokenChanged, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator} from 'firebase/firestore';
-import {getFunctions, httpsCallable,connectFunctionsEmulator} from 'firebase/functions';
-import {getStorage, ref, uploadBytes, getDownloadURL,connectStorageEmulator} from 'firebase/storage';
 
 export const config=window.ASEEL_CONFIG||{};
 export const configured=!!(config.firebase?.apiKey&&config.firebase?.projectId&&config.firebase?.authDomain&&config.firebase?.appId);
@@ -10,16 +8,21 @@ export const adminMode=location.pathname.endsWith('/admin.html');
 export const app=configured?initializeApp(config.firebase,adminMode?'aseel-admin':'aseel-customer'):null;
 export const auth=app?getAuth(app):null;
 export const db=app?getFirestore(app):null;
-export const functions=app?getFunctions(app,config.region||'me-central2'):null;
-export const storage=app?getStorage(app):null;
-if(config.emulator===true&&['localhost','127.0.0.1'].includes(location.hostname)&&config.firebase.projectId.startsWith('demo-')){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8080);connectFunctionsEmulator(functions,'127.0.0.1',5001);connectStorageEmulator(storage,'127.0.0.1',9199);}
+const local=config.emulator===true&&['localhost','127.0.0.1'].includes(location.hostname)&&config.firebase?.projectId.startsWith('demo-');
+if(local){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8080)}
+const workerUrl=local?'http://127.0.0.1:5001':typeof config.workerUrl==='string'&&/^https:\/\/[A-Za-z0-9.-]+$/.test(config.workerUrl)?config.workerUrl:'';
 if(auth&&adminMode)setPersistence(auth,browserSessionPersistence).catch(()=>{});
 export {onIdTokenChanged,signOut};
-export async function call(action,payload={}){
- if(!functions)throw Error('لم يتم إعداد اتصال Firebase بعد');
- try{return (await httpsCallable(functions,'api')({action,...payload})).data}
- catch(e){throw Error(e.message?.replace(/^Firebase:\s*/,'')||'تعذر الاتصال بالخادم')}
+async function workerRequest(path,body,contentType){
+ if(!workerUrl)throw Error('لم يتم ربط خادم الصيدلية بعد');
+ if(!auth?.currentUser)throw Error('سجّل الدخول أولاً');
+ const token=await auth.currentUser.getIdToken();
+ let res;try{res=await fetch(workerUrl+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':contentType},body})}catch{throw Error('تعذر الاتصال بالخادم، حاول مرة أخرى')}
+ let data;try{data=await res.json()}catch{throw Error('الخدمة غير متاحة مؤقتاً، حاول لاحقاً')}
+ if(!res.ok||data.error)throw Error(data.error?.message||'تعذر إتمام العملية');
+ return data.result;
 }
+export function call(action,payload={}){return workerRequest('/api',JSON.stringify({action,...payload}),'application/json')}
 export async function loginAdmin(username,password){
  if(!auth)throw Error('لم يتم إعداد اتصال Firebase بعد');
  const email=username.trim().includes('@')?username.trim():username.trim().toLowerCase()+'@aseel-admin.invalid';
@@ -37,9 +40,6 @@ export async function loginCustomer(email,password,register=false){
 }
 export async function resetCustomerPassword(email){if(!auth)throw Error('لم يتم إعداد Firebase');await sendPasswordResetEmail(auth,email.trim())}
 export async function uploadPhoto(blob){
- if(!storage||!auth?.currentUser)throw Error('سجّل الدخول أولاً');
  if(blob.size>500000)throw Error('الصورة كبيرة بعد الضغط');
- const object=ref(storage,'media/'+auth.currentUser.uid+'/'+crypto.randomUUID()+'.webp');
- await uploadBytes(object,blob,{contentType:'image/webp',cacheControl:'public,max-age=31536000,immutable'});
- return getDownloadURL(object);
+ return (await workerRequest('/upload',blob,'image/webp')).url;
 }

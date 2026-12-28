@@ -11,3 +11,7 @@ firestore-debug.log
 ui-debug.log
 *.local
 service-account*.json
+
+.dev.vars
+.dev.vars.*
+.wrangler/

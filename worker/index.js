@@ -1,0 +1,56 @@
+import {createService} from '../functions/service.js';
+import {firestore,increment} from './firestore.js';
+import {googleCredentials,HttpsError} from './google-auth.js';
+const error=(code,message)=>{throw new HttpsError(code,message)};
+const statuses={'unauthenticated':401,'permission-denied':403,'invalid-argument':400,'failed-precondition':409,'already-exists':409,'not-found':404,'resource-exhausted':429,'unavailable':503,'internal':500};
+const secureImage=(url,cloud)=>{try{const u=new URL(url);return !!cloud&&u.origin==='https://res.cloudinary.com'&&u.pathname.startsWith('/'+cloud+'/image/upload/')&&!u.username&&!u.password}catch{return false}};
+async function readBody(req,max){
+ if(Number(req.headers.get('content-length'))>max)error('invalid-argument','حجم البيانات أكبر من المسموح');
+ const reader=req.body?.getReader();if(!reader)return new Uint8Array();
+ const chunks=[];let size=0;
+ while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();error('invalid-argument','حجم البيانات أكبر من المسموح')}chunks.push(value)}
+ const result=new Uint8Array(size);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length}return result;
+}
+async function upload(req,env,fetcher){
+ const cloud=env.CLOUDINARY_CLOUD_NAME,apiKey=env.CLOUDINARY_API_KEY,secret=env.CLOUDINARY_API_SECRET;
+ if(!/^[a-zA-Z0-9_-]+$/.test(cloud||'')||!apiKey||!secret)error('failed-precondition','لم يتم ربط خدمة الصور بعد');
+ if(req.headers.get('content-type')!=='image/webp')error('invalid-argument','ارفع صورة WebP مضغوطة');
+ const bytes=await readBody(req,500000);
+ if(bytes.length<20||String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP')error('invalid-argument','ملف الصورة غير صالح');
+ const params={overwrite:'false',public_id:'aseel/'+crypto.randomUUID(),timestamp:String(Math.floor(Date.now()/1000))};
+ const signature=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(Object.keys(params).sort().map(k=>k+'='+params[k]).join('&')+secret)));
+ const form=new FormData();for(const [k,v] of Object.entries(params))form.append(k,v);form.append('signature',Array.from(signature,b=>b.toString(16).padStart(2,'0')).join(''));form.append('api_key',apiKey);form.append('file',new Blob([bytes],{type:'image/webp'}),'photo.webp');
+ const res=await fetcher('https://api.cloudinary.com/v1_1/'+cloud+'/image/upload',{method:'POST',body:form});
+ const d=await res.json();if(!res.ok||!secureImage(d.secure_url,cloud))error('failed-precondition','تعذر رفع الصورة، راجع حصة Cloudinary وإعدادات الصور');
+ return {url:d.secure_url};
+}
+// Dependency injection only in tests; deployment uses Google OAuth and real Firestore.
+export function createWorker(deps={}){
+ const build=env=>{
+  const g=deps.google||googleCredentials(env,deps.fetcher);
+  const db=firestore({project:g.project,accessToken:g.accessToken,base:deps.firestoreBase,fetcher:deps.fetcher});
+  return {g,service:createService({db,auth:g.auth,HttpsError,increment,validImage:u=>secureImage(u,env.CLOUDINARY_CLOUD_NAME)})};
+ };
+ return {
+  async fetch(req,env){
+   const origin=req.headers.get('origin'),allowed=(env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean),cors=origin&&allowed.includes(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{};
+   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...cors};
+   const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
+   if(origin&&!cors['Access-Control-Allow-Origin'])return reply({error:{message:'Origin not allowed'}},403);
+   const path=new URL(req.url).pathname;
+   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'3600'}});
+   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.4.0',configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&env.CLOUDINARY_API_SECRET&&env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY)});
+   if(req.method!=='POST'||!['/api','/upload'].includes(path))return reply({error:{message:'Not found'}},404);
+   try{
+    const bearer=req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];if(!bearer)error('unauthenticated','سجّل الدخول أولاً');
+    const {g,service}=build(env),auth=await g.verifyToken(bearer);
+    if(path==='/upload'){await service.authorizeUpload(auth.uid);return reply({result:await upload(req,env,deps.fetcher||fetch)})}
+    let data;try{data=JSON.parse(new TextDecoder().decode(await readBody(req,512000)))}catch(e){if(e instanceof HttpsError)throw e;error('invalid-argument','بيانات الطلب غير صالحة')}
+    if(!data||typeof data!=='object'||Array.isArray(data))error('invalid-argument','بيانات الطلب غير صالحة');
+    return reply({result:await service.api({auth,data})});
+   }catch(e){if(!(e instanceof HttpsError))console.error('Worker operation failure',e.code||e.name);return reply({error:{code:e instanceof HttpsError?e.code:'internal',message:e instanceof HttpsError?e.message:'تعذر الاتصال بالخادم، حاول لاحقاً'}},e instanceof HttpsError?statuses[e.code]||400:500)}
+  },
+  async scheduled(_event,env,ctx){ctx.waitUntil(build(env).service.expireOrders())}
+ };
+}
+export default createWorker();

@@ -3,13 +3,20 @@ import {createRequire} from 'node:module';
 import {initializeApp as initClient,deleteApp} from 'firebase/app';
 import {getAuth as clientAuth,connectAuthEmulator,signInWithEmailAndPassword} from 'firebase/auth';
 import {getFirestore as clientFirestore,connectFirestoreEmulator,doc,getDoc,setDoc,collection,query,where,onSnapshot,getDocs,orderBy,documentId,startAfter,limit} from 'firebase/firestore';
-import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'firebase/functions';
+import {createWorker} from '../worker/index.js';
+import {HttpsError} from '../worker/google-auth.js';
+
 const require=createRequire(new URL('../functions/package.json',import.meta.url));
 process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099';
 process.env.GCLOUD_PROJECT='demo-aseel';
 const {getAuth}=require('firebase-admin/auth'),{getFirestore}=require('firebase-admin/firestore');
-const {api}=await import('../functions/index.js');const db=getFirestore(),adminAuth=getAuth();const express=require('express');const expressApp=express();expressApp.use(express.json());expressApp.all('/demo-aseel/me-central2/api',api);const server=expressApp.listen(5001,'127.0.0.1');
+require('firebase-admin/app').initializeApp({projectId:'demo-aseel'});
+const db=getFirestore(),adminAuth=getAuth();
+const google={project:'demo-aseel',accessToken:async()=>'owner',auth:adminAuth,verifyToken:async token=>{try{const claims=await adminAuth.verifyIdToken(token,true);return {uid:claims.uid,token:claims}}catch{throw new HttpsError('unauthenticated','سجّل الدخول من جديد')}}};
+const worker=createWorker({google,firestoreBase:'http://127.0.0.1:8080/v1'});
+const env={ALLOWED_ORIGINS:'http://127.0.0.1:4173,http://127.0.0.1:5173',CLOUDINARY_CLOUD_NAME:'test-cloud'};
+const server=require('node:http').createServer(async(req,res)=>{try{const body=[];for await(const c of req)body.push(c);const input=new Request('http://127.0.0.1:5001'+req.url,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(body)})});const out=await worker.fetch(input,env);res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()))}catch(e){res.writeHead(500);res.end(String(e))}}).listen(5001,'127.0.0.1');
 const cfg={projectId:'demo-aseel',apiKey:'demo-key',authDomain:'demo-aseel.firebaseapp.com',appId:'1:123:web:demo'};
 const apps=[];
 const unique=Date.now().toString(36);
@@ -18,7 +25,7 @@ async function seed(role,phone){
  const u=await adminAuth.createUser({email:email(role),password:pass,...(phone?{phoneNumber:phone}:{})});return u.uid;
 }
 async function client(role){
- const app=initClient(cfg,role+'-'+unique);apps.push(app);const auth=clientAuth(app),fire=clientFirestore(app),fn=getFunctions(app,'me-central2');connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(fire,'127.0.0.1',8080);connectFunctionsEmulator(fn,'127.0.0.1',5001);await signInWithEmailAndPassword(auth,email(role),pass);return {app,auth,fire,api:async(action,params={})=>(await httpsCallable(fn,'api')({action,...params})).data};
+ const app=initClient(cfg,role+'-'+unique);apps.push(app);const auth=clientAuth(app),fire=clientFirestore(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(fire,'127.0.0.1',8080);await signInWithEmailAndPassword(auth,email(role),pass);return {app,auth,fire,api:async(action,params={})=>{const r=await fetch('http://127.0.0.1:5001/api',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({action,...params})});const data=await r.json();if(!r.ok)throw Error(data.error.message);return data.result}};
 }
 const cPhone='+966500000101',otherPhone='+966500000102';
 const ownerId=await seed('owner'),employeeId=await seed('employee'),customerId=await seed('customer'),otherId=await seed('other');
@@ -79,5 +86,14 @@ try{
  await owner.api('amend',{orderId:late.id,cart:[{id:'p1',qty:1}],note:''});
  await db.doc('orders/'+late.id).update({'revision.expiresAt':Date.now()-20});
  const res=await customer.api('respond',{orderId:late.id,accept:true});assert.equal(res.status,'cancelled');
- console.log('PASS: Firebase emulator real-time orders, authorization, pricing, coupon privacy, address radius, duplicate prevention, 5-minute expiry, revision, delivery and review.');
+ const expired=await customer.api('submit',{...request,requestId:'cron'});
+ await owner.api('amend',{orderId:expired.id,cart:[{id:'p1',qty:1}],note:''});
+ await db.doc('orders/'+expired.id).update({'revision.expiresAt':Date.now()-20});
+ let sweep;await worker.scheduled({},env,{waitUntil:p=>sweep=p});await sweep;
+ assert.equal((await db.doc('orders/'+expired.id).get()).data().status,'cancelled');
+ const denied=await worker.fetch(new Request('https://example.invalid/api',{method:'POST',headers:{Origin:'https://evil.invalid'}}),env);assert.equal(denied.status,403);
+ const staff=await owner.api('createStaff',{name:'New staff',username:'new-staff-'+unique,password:pass,permissions:['products'],active:true});
+ await owner.api('updateStaff',{uid:staff.uid,name:'Updated staff',permissions:['products'],active:false});
+ assert.equal((await adminAuth.getUser(staff.uid)).disabled,true);
+ console.log('PASS: Worker REST adapter + Firebase emulator real-time orders, authorization, pricing, coupon privacy, address radius, duplicate prevention, 5-minute expiry, revision, delivery and review.');
 }finally{await Promise.all(apps.map(a=>deleteApp(a)));await db.terminate();server.close();}

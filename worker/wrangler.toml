@@ -1,0 +1,13 @@
+name = "aseel-pharmacy-api"
+main = "index.js"
+compatibility_date = "2026-12-28"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT = "aseel-pharmacy"
+ALLOWED_ORIGINS = "https://pharmacynew2030.github.io"
+# Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET,
+# FIREBASE_SERVICE_ACCOUNT via Wrangler secrets. Never commit credentials.
+
+[triggers]
+crons = ["* * * * *"]
