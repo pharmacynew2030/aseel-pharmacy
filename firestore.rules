@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed() { return request.auth != null; }
+  function staff() { return get(/databases/$(database)/documents/staff/$(request.auth.uid)).data; }
+  function allowed(p) { return signed() && exists(/databases/$(database)/documents/staff/$(request.auth.uid)) && staff().active == true && (staff().role == 'owner' || p in staff().permissions); }
+  match /settings/{id} { allow read: if id == 'main'; }
+  match /categories/{id} { allow read: if true; }
+  match /products/{id} { allow read: if resource.data.visible == true || allowed('products'); }
+  match /offers/{id} { allow read: if true; }
+  match /banners/{id} { allow read: if true; }
+  match /ratings/{id} { allow read: if true; }
+  match /coupons/{id} {
+   allow read: if resource.data.phone == '' || (signed() && 'phone_number' in request.auth.token && resource.data.phone == request.auth.token.phone_number) || allowed('coupons');
+  }
+  match /customers/{id} { allow read: if (signed() && request.auth.uid == id) || allowed('customers'); }
+  match /orders/{id} { allow read: if signed() && (resource.data.userId == request.auth.uid || allowed('orders') || allowed('customers') || allowed('reports') || allowed('reviews') || allowed('home')); }
+  match /notifications/{id} { allow read: if signed() && (resource.data.recipient == request.auth.uid || (resource.data.recipient == 'admin' && allowed('notifications'))); }
+  match /staff/{id} { allow read: if signed() && (id == request.auth.uid || allowed('users')); }
+  match /{document=**} { allow write: if false; }
+ }
+}

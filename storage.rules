@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  function canUpload() {
+   let path = /databases/(default)/documents/staff/$(request.auth.uid);
+   return request.auth != null && firestore.exists(path) && firestore.get(path).data.active == true &&
+    (firestore.get(path).data.role == 'owner' || firestore.get(path).data.permissions.hasAny(['products','categories','offers','settings']));
+  }
+  match /media/{uid}/{file} {
+   allow read: if true;
+   allow create: if request.auth != null && request.auth.uid == uid && canUpload() && request.resource.size < 500000 && request.resource.contentType == 'image/webp';
+   allow update, delete: if false;
+  }
+ }
+}
