@@ -1,5 +1,5 @@
-name = "aseel-pharmacy-api"
-main = "index.js"
+name = "aseel-pharmacy"
+main = "worker/index.js"
 compatibility_date = "2026-12-28"
 workers_dev = true
 

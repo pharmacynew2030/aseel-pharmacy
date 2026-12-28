@@ -24,9 +24,8 @@ bash scripts/setup-owner.sh
 أنشئ حساب Free وبيئة منتجات. احتفظ بـ Cloud name وAPI Key وAPI Secret. ارفع صور المنتجات والبانرات والشعار العام فقط. الواجهة تضغط الصور إلى WebP قبل الرفع (حد 500KB). لا تستخدم unsigned upload preset. صور المنتجات تُخزن بعنوان فريد، وتحذف مراجعها عند حذف المنتج؛ الملفات الأصلية غير المستخدمة تحتاج مراجعة وحذفاً دورياً يدوياً من Media Library حتى لا تستهلك المساحة بلا داعٍ. لا تحذف صورة لها مرجع مستخدم.
 
 ## 3. Cloudflare Workers Free
-أنشئ حساباً مجانياً وworkers.dev subdomain؛ اختر Workers Free. من جهاز موثوق به Node.js 22، افتح مجلد المشروع:
+أنشئ حساباً مجانياً وworkers.dev subdomain؛ اختر Workers Free. اربط GitHub من لوحة Workers & Pages → Create application → From Git repository واختر aseel-pharmacy. اسم Worker: `aseel-pharmacy`، Root directory: `/`، Deploy command: `npx wrangler deploy`. ويمكن بدلاً من النشر من اللوحة استخدام جهاز موثوق به Node.js 22 من جذر المشروع:
 ```bash
-cd worker
 npx wrangler login
 # ستفتح نافذة دخول Cloudflare. تأكد من اختيار الحساب المجاني.
 npx wrangler deploy
@@ -36,7 +35,7 @@ npx wrangler secret put CLOUDINARY_API_KEY
 npx wrangler secret put CLOUDINARY_API_SECRET
 ```
 أدخل قيم Cloudinary عند مطالبة البرنامج بها لا في GitHub. رابط `https://...workers.dev` يظهر عند النشر. افتح `/health` للتحقق من الإصدار وحالة وجود الإعدادات (لا يتحقق من صحة المفاتيح). القيم لا تظهر في المتصفح.
-الملف `worker/wrangler.toml` يحدد Firebase project ونطاق GitHub Pages المسموح. لا تفتح CORS لكل المواقع. Cron يعمل كل دقيقة ويستهلك عمليات قراءة Firestore حتى لو لم توجد طلبات. يمكن إلغاء نشر Worker/تعطيل cron خلال فترة عدم الاستخدام وإعادته قبل بدء العمل. لا تتجاهل أخطاء الحدود المجانية؛ اختبر CPU والعمليات على Worker المنشور قبل التشغيل. استعمل لوحة Cloudflare لمراجعة الاستهلاك.
+الملف `wrangler.toml` يحدد Firebase project ونطاق GitHub Pages المسموح. لا تفتح CORS لكل المواقع. Cron يعمل كل دقيقة ويستهلك عمليات قراءة Firestore حتى لو لم توجد طلبات. يمكن إلغاء نشر Worker/تعطيل cron خلال فترة عدم الاستخدام وإعادته قبل بدء العمل. لا تتجاهل أخطاء الحدود المجانية؛ اختبر CPU والعمليات على Worker المنشور قبل التشغيل. استعمل لوحة Cloudflare لمراجعة الاستهلاك.
 
 ## 4. خرائط جوجل الحقيقية (مشروع مستقل للفوترة)
 - أنشئ مشروع Google Cloud منفصلاً مثل aseel-pharmacy-maps، ولا تربطه بفوترة aseel-pharmacy.

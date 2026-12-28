@@ -50,7 +50,7 @@ export function createWorker(deps={}){
     return reply({result:await service.api({auth,data})});
    }catch(e){if(!(e instanceof HttpsError))console.error('Worker operation failure',e.code||e.name);return reply({error:{code:e instanceof HttpsError?e.code:'internal',message:e instanceof HttpsError?e.message:'تعذر الاتصال بالخادم، حاول لاحقاً'}},e instanceof HttpsError?statuses[e.code]||400:500)}
   },
-  async scheduled(_event,env,ctx){ctx.waitUntil(build(env).service.expireOrders())}
+  async scheduled(_event,env,ctx){if(env.FIREBASE_SERVICE_ACCOUNT)ctx.waitUntil(build(env).service.expireOrders())}
  };
 }
 export default createWorker();
