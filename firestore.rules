@@ -10,8 +10,10 @@ service cloud.firestore {
   match /offers/{id} { allow read: if true; }
   match /banners/{id} { allow read: if true; }
   match /ratings/{id} { allow read: if true; }
+  match /ratingSummary/{id} { allow read: if true; }
+  match /catalogMeta/{id} { allow read: if id == 'main'; }
   match /coupons/{id} {
-   allow read: if resource.data.phone == '' || (signed() && 'phone_number' in request.auth.token && resource.data.phone == request.auth.token.phone_number) || allowed('coupons');
+   allow read: if resource.data.phone == '' || (signed() && resource.data.customerId == request.auth.uid) || allowed('coupons');
   }
   match /customers/{id} { allow read: if (signed() && request.auth.uid == id) || allowed('customers'); }
   match /orders/{id} { allow read: if signed() && (resource.data.userId == request.auth.uid || allowed('orders') || allowed('customers') || allowed('reports') || allowed('reviews') || allowed('home')); }

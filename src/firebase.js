@@ -1,5 +1,5 @@
 import {initializeApp} from 'firebase/app';
-import {getAuth, connectAuthEmulator, onIdTokenChanged, GoogleAuthProvider, signInWithPopup, signInWithPhoneNumber, linkWithPhoneNumber, RecaptchaVerifier, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence} from 'firebase/auth';
+import {getAuth, connectAuthEmulator, onIdTokenChanged, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator} from 'firebase/firestore';
 import {getFunctions, httpsCallable,connectFunctionsEmulator} from 'firebase/functions';
 import {getStorage, ref, uploadBytes, getDownloadURL,connectStorageEmulator} from 'firebase/storage';
@@ -27,13 +27,19 @@ export async function loginAdmin(username,password){
  catch{throw Error('اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب غير مفعل')}
 }
 export async function loginGoogle(){if(!auth)throw Error('لم يتم إعداد Firebase');return (await signInWithPopup(auth,new GoogleAuthProvider())).user}
-export function normalizePhone(raw){const p=String(raw||'').replace(/\s|\(|\)|-/g,'').replace(/^00/,'+');if(/^05\d{8}$/.test(p))return '+966'+p.slice(1);if(/^5\d{8}$/.test(p))return '+966'+p;if(/^9665\d{8}$/.test(p))return '+'+p;if(/^\+[1-9]\d{8,14}$/.test(p))return p;throw Error('أدخل رقم جوال صحيحاً مع مفتاح الدولة')}
-export function makeCaptcha(element){return new RecaptchaVerifier(auth,element,{size:'normal'})}
-export async function sendCode(raw,captcha){const phone=normalizePhone(raw);return auth.currentUser&&!auth.currentUser.phoneNumber?linkWithPhoneNumber(auth.currentUser,phone,captcha):signInWithPhoneNumber(auth,phone,captcha)}
+export {normalizePhone} from './catalog-keys';
+export async function loginCustomer(email,password,register=false){
+ if(!auth)throw Error('لم يتم إعداد Firebase');
+ try{
+  const result=await (register?createUserWithEmailAndPassword(auth,email.trim(),password):signInWithEmailAndPassword(auth,email.trim(),password));
+  return result.user;
+ }catch(e){const messages={'auth/email-already-in-use':'البريد مسجل بالفعل، سجّل الدخول','auth/invalid-email':'أدخل بريداً إلكترونياً صحيحاً','auth/weak-password':'كلمة المرور يجب أن تكون 8 أحرف على الأقل','auth/too-many-requests':'محاولات كثيرة، حاول لاحقاً'};throw Error(messages[e.code]||'تعذر تسجيل الدخول. راجع البريد وكلمة المرور.')}
+}
+export async function resetCustomerPassword(email){if(!auth)throw Error('لم يتم إعداد Firebase');await sendPasswordResetEmail(auth,email.trim())}
 export async function uploadPhoto(blob){
  if(!storage||!auth?.currentUser)throw Error('سجّل الدخول أولاً');
  if(blob.size>500000)throw Error('الصورة كبيرة بعد الضغط');
  const object=ref(storage,'media/'+auth.currentUser.uid+'/'+crypto.randomUUID()+'.webp');
- await uploadBytes(object,blob,{contentType:'image/webp'});
+ await uploadBytes(object,blob,{contentType:'image/webp',cacheControl:'public,max-age=31536000,immutable'});
  return getDownloadURL(object);
 }
