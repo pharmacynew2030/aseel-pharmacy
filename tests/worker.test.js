@@ -46,3 +46,14 @@ test('Worker rejects unauthenticated and foreign origin and verifies upload perm
  staff=true;assert.equal((await w.fetch(req(true,env.ALLOWED_ORIGINS,new Uint8Array(20)),env)).status,400);
  const out=await w.fetch(req(),env);assert.equal(out.status,200);assert.equal((await out.json()).result.url,'https://res.cloudinary.com/mock/image/upload/v1/aseel/test.webp');assert.equal(uploaded,1);
 });
+
+test('Image account settings tolerate quoted or copied cloud names without exposing credentials',async()=>{
+ const {cloudinaryName}=await import('../worker/index.js');
+ for(const input of ['mock',' mock  ','"mock"','CLOUDINARY_CLOUD_NAME="mock"','https://res.cloudinary.com/mock/image/upload/file.webp','cloudinary://fake:secret@mock','CLOUDINARY_URL=cloudinary://fake:secret@mock'])assert.equal(cloudinaryName(input),'mock');
+ for(const input of ['',null,'invalid cloud','https://evil.example/mock','mock/other','../mock'])assert.equal(cloudinaryName(input),'');
+ const worker=createWorker();
+ const out=await worker.fetch(new Request('https://example.invalid/health'),{FIREBASE_SERVICE_ACCOUNT:'configured',CLOUDINARY_CLOUD_NAME:'invalid cloud',CLOUDINARY_API_KEY:'key',CLOUDINARY_API_SECRET:'secret'});
+ const d=await out.json();
+ assert.equal(d.imageService,'invalid-cloud-name');assert.equal(d.configured,false);
+ assert(!JSON.stringify(d).includes('secret'));
+});

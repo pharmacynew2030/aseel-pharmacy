@@ -3,6 +3,19 @@ import {firestore,increment} from './firestore.js';
 import {googleCredentials,HttpsError} from './google-auth.js';
 const error=(code,message)=>{throw new HttpsError(code,message)};
 const statuses={'unauthenticated':401,'permission-denied':403,'invalid-argument':400,'failed-precondition':409,'already-exists':409,'not-found':404,'resource-exhausted':429,'unavailable':503,'internal':500};
+// Accept the usual copied Cloudinary cloud-name formats without leaking credentials.
+const cleanSetting=value=>typeof value==='string'?value.trim().replace(/^(['"])([\s\S]*)\1$/,'$2').trim():'';
+export function cloudinaryName(value){
+ let name=cleanSetting(value).replace(/^(?:CLOUDINARY_CLOUD_NAME|CLOUDINARY_URL)\s*=\s*/i,'');
+ name=cleanSetting(name);
+ if(name.startsWith('cloudinary://')){
+  try{name=new URL(name).hostname}catch{return ''}
+ }else if(name.startsWith('https://res.cloudinary.com/')){
+  try{name=new URL(name).pathname.split('/')[1]||''}catch{return ''}
+ }
+ return /^[A-Za-z0-9_-]+$/.test(name)?name:'';
+}
+const imageConfig=env=>({cloud:cloudinaryName(env.CLOUDINARY_CLOUD_NAME),apiKey:cleanSetting(env.CLOUDINARY_API_KEY),secret:cleanSetting(env.CLOUDINARY_API_SECRET)});
 const secureImage=(url,cloud)=>{try{const u=new URL(url);return !!cloud&&u.origin==='https://res.cloudinary.com'&&u.pathname.startsWith('/'+cloud+'/image/upload/')&&!u.username&&!u.password}catch{return false}};
 async function readBody(req,max){
  if(Number(req.headers.get('content-length'))>max)error('invalid-argument','حجم البيانات أكبر من المسموح');
@@ -12,8 +25,9 @@ async function readBody(req,max){
  const result=new Uint8Array(size);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length}return result;
 }
 async function upload(req,env,fetcher){
- const cloud=env.CLOUDINARY_CLOUD_NAME,apiKey=env.CLOUDINARY_API_KEY,secret=env.CLOUDINARY_API_SECRET;
- if(!/^[a-zA-Z0-9_-]+$/.test(cloud||'')||!apiKey||!secret)error('failed-precondition','لم يتم ربط خدمة الصور بعد');
+ const {cloud,apiKey,secret}=imageConfig(env);
+ if(!cloud)error('failed-precondition','اسم حساب Cloudinary غير صحيح أو غير موجود');
+ if(!apiKey||!secret)error('failed-precondition','مفاتيح خدمة الصور غير مكتملة');
  if(req.headers.get('content-type')!=='image/webp')error('invalid-argument','ارفع صورة WebP مضغوطة');
  const bytes=await readBody(req,500000);
  if(bytes.length<20||String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP')error('invalid-argument','ملف الصورة غير صالح');
@@ -29,7 +43,7 @@ export function createWorker(deps={}){
  const build=env=>{
   const g=deps.google||googleCredentials(env,deps.fetcher);
   const db=firestore({project:g.project,accessToken:g.accessToken,base:deps.firestoreBase,fetcher:deps.fetcher});
-  return {g,service:createService({db,auth:g.auth,HttpsError,increment,validImage:u=>secureImage(u,env.CLOUDINARY_CLOUD_NAME)})};
+  return {g,service:createService({db,auth:g.auth,HttpsError,increment,validImage:u=>secureImage(u,cloudinaryName(env.CLOUDINARY_CLOUD_NAME))})};
  };
  return {
   async fetch(req,env){
@@ -41,7 +55,7 @@ export function createWorker(deps={}){
    if(origin&&!cors['Access-Control-Allow-Origin'])return reply({error:{message:'Origin not allowed'}},403);
    const path=new URL(req.url).pathname;
    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'3600'}});
-   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.6',configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&env.CLOUDINARY_API_SECRET&&env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY)});
+   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.7',configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&imageConfig(env).cloud&&imageConfig(env).apiKey&&imageConfig(env).secret),imageService:!imageConfig(env).cloud?'invalid-cloud-name':!imageConfig(env).apiKey||!imageConfig(env).secret?'missing-credentials':'configured'});
    if(req.method!=='POST'||!['/api','/upload'].includes(path))return reply({error:{message:'Not found'}},404);
    try{
     const bearer=req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];if(!bearer)error('unauthenticated','سجّل الدخول أولاً');

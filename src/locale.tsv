@@ -745,3 +745,7 @@
 الصورة التالية	Next image
 تشغيل العرض التلقائي	Play slideshow
 إيقاف العرض التلقائي	Pause slideshow
+
+اسم حساب Cloudinary غير صحيح أو غير موجود	Cloudinary account name is invalid or missing
+مفاتيح خدمة الصور غير مكتملة	Image service credentials are incomplete
+تعذر رفع الصورة	Could not upload the photo
