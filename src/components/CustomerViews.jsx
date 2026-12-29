@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {User,UserCircle,Package,Bell,Heart,MapPin,Tag,Lock,Pencil,Mail,Phone,Settings,LogOut,ChevronLeft,ChevronRight,Headset,MessageCircle,CheckCircle,Globe} from 'lucide-react';
+import {User,UserCircle,Package,Bell,Heart,MapPin,Tag,Lock,Pencil,Mail,Phone,Settings,LogOut,ChevronLeft,ChevronRight,Headset,MessageCircle,CheckCircle,Globe,PhoneCall,ArrowUpRight,ArrowUpLeft} from 'lucide-react';
 import {tr,language,setLanguage} from '../i18n';
 import {Button,Modal} from './shared';
 import {call,resetCustomerPassword} from '../firebase';
@@ -23,4 +23,28 @@ export function AccountView({customer,session,unread,go,say,onLogout}){
  {reset&&<Modal title={tr("تغيير كلمة المرور")} onClose={()=>setReset(false)}>{provider?<><p>{tr("سنرسل رابط تغيير كلمة المرور إلى بريدك الإلكتروني.")}</p><p><bdi>{customer.email}</bdi></p><Button disabled={busy} onClick={async()=>{setBusy(true);try{await resetCustomerPassword(customer.email);say('تم إرسال رابط إعادة تعيين كلمة المرور');setReset(false)}catch(e){setError(e.message)}finally{setBusy(false)}}}><Mail size={18}/>{tr("إرسال الرابط")}</Button>{error&&<p className="error-line">{tr(error)}</p>}</>:<p>{tr("تم تسجيل الدخول بحساب Google. غيّر كلمة المرور من إعدادات حساب Google.")}</p>}</Modal>}
  </>;
 }
-export function ContactView({phone,whatsapp,go}){return <><PageHeading title="تواصل معنا" icon={Headset} back={()=>go('home')}/><section className="panel contact-welcome"><div className="contact-avatar"><Headset size={54}/></div><div><h2>{tr("نحن هنا لمساعدتك")}</h2><p>{tr("تواصل معنا لأي استفسار أو طلب مساعدة حول خدماتنا.")}</p></div></section><section className="panel contact-panel"><h2><Phone size={24}/>{tr("طرق التواصل السريعة")}</h2>{phone?<><div className="contact-method contact-whatsapp"><span className="contact-icon"><MessageCircle size={32}/></span><div><h3>{tr("تواصل عبر واتساب")}</h3><p>{tr("تواصل مباشرة مع فريق الصيدلية.")}</p></div><a className="btn whatsapp" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle size={19}/>{tr("تواصل الآن")}</a></div><div className="contact-method"><span className="contact-icon"><Phone size={27}/></span><div><h3>{tr("اتصل بنا")}</h3><p>{tr("رقم الصيدلية")}</p></div><a className="btn outline" href={'tel:'+phone}><Phone size={19}/><bdi>{phone}</bdi></a></div></>:<p className="notice">{tr("رقم التواصل غير مضبوط بعد من إعدادات الأدمن.")}</p>}</section></>}
+// WhatsApp's familiar handset inside the speech-bubble silhouette.
+export function WhatsAppIcon({size=24,className=''}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" focusable="false"><path d="M12.1 2.2a9.7 9.7 0 0 0-8.38 14.57l-1.35 4.96 5.1-1.34A9.7 9.7 0 1 0 12.1 2.2Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round"/><path fill="currentColor" d="M17.05 14.06c-.28-.14-1.64-.81-1.9-.90-.25-.09-.44-.14-.62.14-.19.27-.72.9-.88 1.09-.16.18-.32.20-.60.07-.28-.14-1.17-.43-2.23-1.37-.83-.73-1.38-1.64-1.54-1.92-.16-.28-.02-.43.12-.56.13-.12.28-.32.41-.48.14-.16.19-.28.28-.46.09-.19.05-.35-.02-.49-.07-.14-.63-1.51-.86-2.07-.23-.54-.46-.46-.63-.47l-.53-.01c-.18 0-.48.07-.74.35-.25.27-.97.95-.97 2.32s.99 2.69 1.13 2.87c.14.19 1.95 2.98 4.73 4.18.66.29 1.18.46 1.58.59.67.21 1.27.18 1.75.11.53-.08 1.64-.67 1.87-1.32.23-.65.23-1.2.16-1.32-.07-.12-.25-.19-.53-.33Z"/></svg>}
+export function ContactView({phone,whatsapp,go}){
+ const Arrow=language()==='en'?ArrowUpRight:ArrowUpLeft;
+ return <div className="contact-page">
+  <PageHeading title="تواصل معنا" icon={Headset} back={()=>go('home')}/>
+  <section className="contact-hero">
+   <div className="contact-hero-emblem" aria-hidden="true"><div className="contact-hero-orbit"/><div className="contact-hero-tile"><Headset size={43} strokeWidth={1.9}/></div><span className="contact-hero-bubble"><MessageCircle size={21} fill="currentColor" strokeWidth={1.5}/><i/><i/><i/></span><span className="contact-hero-sparkle">✦</span></div>
+   <div className="contact-hero-copy"><h2>{tr("نحن هنا لمساعدتك")}</h2><p>{tr("تواصل معنا لأي استفسار أو طلب مساعدة حول خدماتنا.")}</p></div>
+  </section>
+  <section className="contact-options" aria-label={tr("طرق التواصل السريعة")}>
+   <h2 className="contact-options-heading">{tr("طرق التواصل السريعة")}</h2>
+   {phone?<div className="contact-options-grid">
+    <article className="contact-option contact-option-wa">
+     <div className="contact-option-main"><span className="contact-option-symbol"><WhatsAppIcon size={37}/></span><div className="contact-option-copy"><h3>{tr("تواصل عبر واتساب")}</h3><p>{tr("تواصل مباشرة مع فريق الصيدلية.")}</p></div></div>
+     <a className="contact-action contact-action-wa" href={whatsapp} target="_blank" rel="noreferrer"><WhatsAppIcon size={21}/><span>{tr("تواصل الآن")}</span><Arrow size={18} className="contact-action-arrow"/></a>
+    </article>
+    <article className="contact-option contact-option-phone">
+     <div className="contact-option-main"><span className="contact-option-symbol"><PhoneCall size={34} strokeWidth={2}/></span><div className="contact-option-copy"><h3>{tr("اتصل بنا")}</h3><p>{tr("رقم الصيدلية")}</p><bdi className="contact-phone-number" dir="ltr">{phone}</bdi></div></div>
+     <a className="contact-action contact-action-phone" href={'tel:'+phone}><PhoneCall size={20}/><span>{tr("اتصل الآن")}</span><Arrow size={18} className="contact-action-arrow"/></a>
+    </article>
+   </div>:<p className="notice">{tr("رقم التواصل غير مضبوط بعد من إعدادات الأدمن.")}</p>}
+  </section>
+ </div>
+}
