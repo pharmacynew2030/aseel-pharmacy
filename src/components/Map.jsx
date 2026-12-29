@@ -1,28 +1,88 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {config} from '../firebase';
+import {deliveryCircle} from '../mapGeometry';
+
+const STYLE='https://tiles.openfreemap.org/styles/bright';
 let loading;
 function load(){
- if(window.google?.maps?.importLibrary)return Promise.resolve();
- if(!config.mapsKey||!config.mapsId)return Promise.reject(Error('لم يتم تفعيل خرائط جوجل بعد'));
- if(!loading)loading=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');script.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(config.mapsKey)+'&v=weekly&language=ar&region=SA&loading=async&callback=aseelMapReady';script.async=true;
-  window.aseelMapReady=()=>{delete window.aseelMapReady;resolve()};window.gm_authFailure=()=>{window.dispatchEvent(new Event('aseel-map-auth-failure'));reject(Error('راجع مفتاح خرائط جوجل وإعدادات الفوترة'))};script.onerror=()=>{loading=null;reject(Error('تعذر تحميل خريطة جوجل'))};document.head.append(script);
- });return loading;
+ if(!loading)loading=Promise.all([
+  import('maplibre-gl'),
+  import('maplibre-gl/dist/maplibre-gl.css'),
+  import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url')
+ ]).then(([lib,,worker])=>{lib.setWorkerUrl(worker.default);return lib})
+ .catch(e=>{loading=null;throw e});
+ return loading;
 }
-export function GoogleMap({point,branch,radius,onChange,onReady}){
- const el=useRef(null),refs=useRef({}),onPick=useRef(onChange),ready=useRef(onReady),latest=useRef({point,branch,radius}),[error,setError]=useState('');
- onPick.current=onChange;ready.current=onReady;latest.current={point,branch,radius};
- useEffect(()=>{let dead=false,cleanup=[];const authFailure=()=>{setError('لم يتم تفعيل خرائط جوجل أو المفتاح غير صالح');ready.current?.(false)};window.addEventListener('aseel-map-auth-failure',authFailure);load().then(async()=>{
-  const {Map,Circle}=await google.maps.importLibrary('maps');const {AdvancedMarkerElement}=await google.maps.importLibrary('marker');if(dead)return;
-  const {point,branch,radius}=latest.current;
-  const map=new Map(el.current,{center:point,zoom:16,mapId:config.mapsId,streetViewControl:false,gestureHandling:'greedy',mapTypeControl:true,fullscreenControl:true,mapTypeId:"roadmap"});
-  const marker=new AdvancedMarkerElement({map,position:point,gmpDraggable:true,title:'موقع التوصيل'});
-  const circle=branch&&radius?new Circle({map,center:branch,radius:radius*1000,fillOpacity:.08,strokeColor:'#20385c',strokeOpacity:.6,strokeWeight:2}):null;
-  refs.current={map,marker,circle};
-  const choose=p=>{const lat=typeof p.lat==='function'?p.lat():p.lat,lng=typeof p.lng==='function'?p.lng():p.lng;marker.position={lat,lng};onPick.current({lat,lng})};
-  cleanup.push(map.addListener('click',e=>choose(e.latLng)),marker.addListener('dragend',e=>choose(e.latLng||marker.position)));
-  ready.current?.(true);
- }).catch(e=>{if(!dead){setError(e.message);ready.current?.(false)}});return()=>{dead=true;window.removeEventListener('aseel-map-auth-failure',authFailure);cleanup.forEach(x=>x.remove());if(refs.current.marker)refs.current.marker.map=null;refs.current.circle?.setMap(null);refs.current={};};},[]);
- useEffect(()=>{const {marker,map,circle}=refs.current;if(marker){marker.position=point;map.panTo(point);if(circle&&branch){circle.setCenter(branch);circle.setRadius(radius*1000)}}},[point.lat,point.lng,branch?.lat,branch?.lng,radius]);
- return <>{error&&<div className="error-line">{error}</div>}<div ref={el} className="google-map" aria-label="خريطة تحديد الموقع" style={{height:330,borderRadius:12,background:'#f2f4f7'}}/></>
+function preferLocalNames(map){
+ for(const layer of map.getStyle().layers||[]){
+  const old=layer.layout?.['text-field'];
+  // Preserve number shields, arrows, icons and their appearance.
+  if(layer.type!=='symbol'||!Array.isArray(old)||old[0]!=='case'||!['place','poi','transportation_name','waterway','water_name','aerodrome_label'].includes(layer['source-layer']))continue;
+  map.setLayoutProperty(layer.id,'text-field',['coalesce',['get','name:ar'],['get','name'],old]);
+ }
+}
+function fitDeliveryRange(map,branch,radius,duration=0){
+ const ring=deliveryCircle(branch,Number(radius)).features[0]?.geometry.coordinates[0];
+ if(!ring)return;
+ const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
+ map.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:28,maxZoom:16,duration});
+}
+export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false}){
+ const el=useRef(null),refs=useRef({}),onPick=useRef(onChange),ready=useRef(onReady),latest=useRef({point,branch,radius,fitRange});
+ const [status,setStatus]=useState('loading'),[attempt,retry]=useState(0);
+ onPick.current=onChange;ready.current=onReady;latest.current={point,branch,radius,fitRange};
+ useEffect(()=>{
+  let dead=false,map,marker,failed=false,loaded=false;
+  ready.current?.(false);setStatus('loading');
+  const fail=()=>{if(dead||failed)return;failed=true;setStatus('error');ready.current?.(false);};
+  const timer=setTimeout(fail,25000);
+  load().then(({Map,Marker,NavigationControl,AttributionControl,ScaleControl})=>{
+   if(dead||failed)return;
+   const p=latest.current.point;
+   map=new Map({container:el.current,style:STYLE,center:[p.lng,p.lat],zoom:16,pitch:0,bearing:0,dragRotate:false,pitchWithRotate:false,attributionControl:false,locale:{'NavigationControl.ZoomIn':'تكبير','NavigationControl.ZoomOut':'تصغير','NavigationControl.ResetBearing':'اتجاه الشمال','AttributionControl.ToggleAttribution':'مصادر الخريطة'}});
+   map.touchZoomRotate.disableRotation();
+   map.addControl(new NavigationControl({showCompass:false}),'top-right');
+   map.addControl(new AttributionControl({compact:true}),'bottom-right');
+   map.addControl(new ScaleControl({unit:'metric'}),'bottom-left');
+   refs.current={map};
+   // Fail closed rather than allow silent selection on a blank or failed map.
+   map.on('error',fail);
+   map.on('load',()=>{
+    if(dead||failed)return;
+    try{
+     preferLocalNames(map);
+     const {point:p,branch,radius,fitRange}=latest.current;
+     map.addSource('aseel-delivery-range',{type:'geojson',data:deliveryCircle(branch,Number(radius))});
+     const before=(map.getStyle().layers||[]).find(l=>l.type==='symbol')?.id;
+     map.addLayer({id:'aseel-range-fill',type:'fill',source:'aseel-delivery-range',paint:{'fill-color':'#20385c','fill-opacity':0.06}},before);
+     map.addLayer({id:'aseel-range-outline',type:'line',source:'aseel-delivery-range',paint:{'line-color':'#20385c','line-opacity':0.8,'line-width':2.5}},before);
+     marker=new Marker({draggable:true,color:'#20385c'}).setLngLat([p.lng,p.lat]).addTo(map);
+     marker.getElement().setAttribute('aria-label','دبوس تحديد الموقع، يمكنك تحريكه');
+     const choose=lngLat=>{if(dead||failed||!loaded)return;const wrapped=lngLat.wrap();const point={lat:wrapped.lat,lng:wrapped.lng};marker.setLngLat(wrapped);onPick.current?.(point)};
+     map.on('click',e=>choose(e.lngLat));
+     marker.on('dragend',()=>choose(marker.getLngLat()));
+     refs.current={map,marker,lastRadius:radius};
+     if(fitRange)fitDeliveryRange(map,branch,radius);else map.jumpTo({center:[p.lng,p.lat]});
+     map.once('idle',()=>{
+      if(dead||failed)return;
+      loaded=true;clearTimeout(timer);setStatus('ready');ready.current?.(true);
+     });
+    }catch{fail()}
+   });
+  }).catch(fail);
+  return()=>{dead=true;clearTimeout(timer);marker?.remove();map?.remove();refs.current={}};
+ },[attempt]);
+ useEffect(()=>{
+  const {map,marker}=refs.current;
+  if(map&&marker){
+   const current=marker.getLngLat();
+   if(current.lat!==point.lat||current.lng!==point.lng){marker.setLngLat([point.lng,point.lat]);map.easeTo({center:[point.lng,point.lat],duration:250});}
+   map.getSource('aseel-delivery-range')?.setData(deliveryCircle(branch,Number(radius)));
+   if(fitRange&&refs.current.lastRadius!==radius){fitDeliveryRange(map,branch,radius,250);refs.current.lastRadius=radius;}
+  }
+ },[point.lat,point.lng,branch?.lat,branch?.lng,radius,fitRange]);
+ return <><div className="delivery-map-shell">
+  <div ref={el} dir="ltr" className="google-map" aria-label="خريطة تحديد الموقع" style={{height:330,borderRadius:12,background:'#f2f4f7'}}/>
+  {status==='loading'&&<div className="map-loading" role="status">جاري تحميل الخريطة…</div>}
+  {status==='error'&&<div className="map-loading" role="alert"><p>تعذر تحميل الخريطة، تحقق من الاتصال بالإنترنت وحاول مرة أخرى.</p><button type="button" className="btn secondary" onClick={()=>retry(i=>i+1)}>إعادة المحاولة</button></div>}
+ </div>{status==='ready'&&<p className="map-hint">اضغط على الخريطة أو اسحب الدبوس لتحديد الموقع بدقة.</p>}</>;
 }

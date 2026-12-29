@@ -2,12 +2,15 @@ name = "aseel-pharmacy"
 main = "worker/index.js"
 compatibility_date = "2026-12-28"
 workers_dev = true
+preview_urls = false
+# Retain runtime vars entered in the dashboard, including the Cloudinary cloud name.
+keep_vars = true
 
 [vars]
 FIREBASE_PROJECT = "aseel-pharmacy"
 ALLOWED_ORIGINS = "https://pharmacynew2030.github.io"
 # Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET,
-# FIREBASE_SERVICE_ACCOUNT via Wrangler secrets. Never commit credentials.
+# FIREBASE_SERVICE_ACCOUNT in the dashboard. Never commit credentials.
 
 [triggers]
 crons = ["* * * * *"]

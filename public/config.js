@@ -9,7 +9,5 @@ window.ASEEL_CONFIG = {
     measurementId: "G-Z618MT3EHW"
   },
   region: "me-central2",
-  workerUrl: "", // HTTPS origin of the deployed Worker, no trailing slash
-  mapsKey: "",
-  mapsId: ""
+  workerUrl: "https://aseel-pharmacy.pharmacynew2030.workers.dev" // HTTPS origin of the deployed Worker, no trailing slash
 };
