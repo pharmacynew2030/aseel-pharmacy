@@ -27,7 +27,14 @@ export async function loginAdmin(username,password){
  if(!auth)throw Error('لم يتم إعداد اتصال Firebase بعد');
  const email=username.trim().includes('@')?username.trim():username.trim().toLowerCase()+'@aseel-admin.invalid';
  try{return (await signInWithEmailAndPassword(auth,email,password)).user}
- catch{throw Error('اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب غير مفعل')}
+ catch(e){
+  const code=String(e?.code||'');
+  if(code.includes('api-key')||/API key not valid/i.test(String(e?.message||'')))throw Error('إعداد اتصال Firebase غير صحيح، تواصل مع الدعم');
+  if(code==='auth/network-request-failed')throw Error('تعذر الاتصال بخدمة تسجيل الدخول، تحقق من الإنترنت');
+  if(code==='auth/too-many-requests')throw Error('محاولات كثيرة، حاول مرة أخرى لاحقاً');
+  if(code==='auth/operation-not-allowed')throw Error('طريقة تسجيل الدخول غير مفعلة في إعدادات Firebase');
+  throw Error('اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب غير مفعل');
+ }
 }
 export async function loginGoogle(){if(!auth)throw Error('لم يتم إعداد Firebase');return (await signInWithPopup(auth,new GoogleAuthProvider())).user}
 export {normalizePhone} from './catalog-keys';

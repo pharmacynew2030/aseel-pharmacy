@@ -1,7 +1,7 @@
 // Public Firebase web configuration. Do not include confidential server credentials.
 window.ASEEL_CONFIG = {
   firebase: {
-    apiKey: "AIzaSyCxc4ku3AsZwqaP35Gj46brzZOa0FfPMR8",
+    apiKey: "AIzaSyCxc4ku3AsZwqaP35Gj46brzZ0aOFfPMR8",
     authDomain: "aseel-pharmacy.firebaseapp.com",
     projectId: "aseel-pharmacy",
     messagingSenderId: "700449693134",
