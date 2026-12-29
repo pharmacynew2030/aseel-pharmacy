@@ -136,3 +136,36 @@
 .intake-method:nth-child(4){background:#fff7dc;border-color:#e6c568}.intake-method:nth-child(5),.intake-method:nth-child(6){background:#eeecfc;border-color:#c7bae7}
 .intake-method:hover{background:#ffefab;border-color:#b58d00}
 .demo-control{padding:12px 16px;border:1px solid #b6c8df;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:white;margin-bottom:16px}.demo-control small{display:block;color:#415574;margin-top:5px}.demo-control.enabled{background:#fff7ce;border-color:#f5be00}.demo-tag{display:block;background:#fff2c0;color:#694600;border-radius:4px;padding:3px 6px;font-weight:700;font-size:12px}.permission-row{padding:8px 0;border-bottom:1px solid #ccd7e9}.permission-actions{padding-inline-start:25px;display:flex;gap:12px;flex-wrap:wrap}.permission-actions label{margin:0}
+
+/* Reference-aligned administration controls. */
+.admin-app .admin-side{background:linear-gradient(180deg,#061936,#0a3062)}
+.admin-app .admin-main .page-symbol{color:#0b315f;flex-shrink:0}
+.admin-app .admin-main h1{gap:12px}
+.admin-app .admin-header{background:#dce8fa;gap:12px}
+.admin-app .language-button,.admin-login .language-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #9cb4d9;border-radius:22px;background:#fff;color:#062454;padding:7px 13px;min-height:36px;font-weight:800;white-space:nowrap}
+.admin-app .intake-methods-full{gap:20px;padding:22px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.admin-app .intake-methods-full .intake-method{min-height:180px;border-radius:11px;gap:12px}
+.admin-app .intake-methods-full .intake-method svg{width:44px;height:44px}
+.admin-app .intake-methods-full .intake-method strong{font-size:18px}
+.admin-app .cancel-warning{background:#fff1f1;color:#a7212b;border:1px solid #e6a5ad;border-radius:10px;padding:16px;display:flex;gap:12px;align-items:center;margin-bottom:18px}
+.cancel-warning h3,.cancel-warning p{margin:0}
+.admin-app .notification{border:1px solid #baccE8;background:white}
+.admin-app .notification.unread{background:#eaf3ff;border-color:#87acd8}
+.admin-app .notification>div{flex:1;text-align:start}
+.admin-app .notification>svg:last-child{color:#496a98}
+.admin-app .status{border:1px solid currentColor;font-weight:700}
+.admin-app .panel .section-head h2{gap:9px}
+.admin-app .input-with-icon svg{inset-inline-start:13px;right:auto}
+html[dir=rtl] .admin-app .input-with-icon svg{right:13px;left:auto}
+.admin-login{background:linear-gradient(145deg,#071c40,#143f79);color:#091f42;padding:20px}
+.admin-login .panel{background:white;border:1px solid #aec4e0;border-top:6px solid #ffc900;border-radius:20px;padding:26px}
+.admin-login h1{display:flex;align-items:center;justify-content:center;gap:9px;color:#071d42;font-size:25px}
+.admin-login .language-button{margin:5px auto 15px;display:flex;width:fit-content}
+.admin-login label{font-weight:700}
+.admin-login .login-field{position:relative;display:block}
+.admin-login .login-field svg{position:absolute;inset-inline-start:13px;top:13px;color:#365b88;pointer-events:none}
+.admin-login .login-field input{width:100%;padding-inline-start:44px;min-height:46px;border:1px solid #9cb4d9;border-radius:8px}
+.admin-login .btn.primary{background:#ffc900;border:1px solid #dfab00;color:#071d42;font-weight:800;min-height:46px}
+.admin-login .btn:disabled{background:#e9edf3;color:#53647a}
+.admin-login .panel>a{color:#174a85;font-weight:700}
+@media(max-width:760px){.admin-app .intake-methods-full{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:10px}.admin-app .intake-methods-full .intake-method{min-height:135px}.admin-app .intake-methods-full .intake-method strong{font-size:14px}.admin-app .admin-header{gap:7px}.admin-app .language-button{padding:6px 9px;font-size:12px}}

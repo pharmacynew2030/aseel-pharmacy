@@ -69,3 +69,145 @@
 .customer-app[dir="ltr"] .logo-button{border-bottom-left-radius:0;border-bottom-right-radius:32px}
 .customer-app[dir="ltr"] .hero-img{border-radius:42% 0 0 42%}
 @media(max-width:760px){.customer-app[dir="ltr"] .logo-button{border-bottom-right-radius:18px}}
+
+/* C01–C16 approved customer reference: single bilingual switch, strong navy
+   page title, clear yellow primary actions, outlined secondary actions. */
+.customer-app{--navy:#062454;--navy2:#10376c;--yellow:#ffd000;--pale:#e8effc;--bg:#f8fafd;--line:#cbd8ee;background:#f8fafd}
+.customer-app .topbar{background:#062454;justify-content:flex-start;padding:7px 20px}
+.customer-app .topbar>div{display:flex;gap:13px;align-items:center}
+.customer-app .topbar>span{margin-inline-start:auto}
+.customer-app .topbar button{padding:6px 9px;display:inline-flex;align-items:center;gap:6px}
+.language-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 13px;border:1px solid #9eb6df;border-radius:22px;background:white;color:#062454;font-weight:800;white-space:nowrap;line-height:1.25}
+.customer-app .topbar .language-button{border-color:#9cb4d9;background:#fff;color:#062454;padding:6px 13px}
+.whatsapp-header-icon{color:#30d975}
+.customer-app .head-main{border-bottom:1px solid #d3e0f4;min-height:84px;padding-inline:0 18px;gap:20px}
+.customer-app .logo-button{border-bottom:0;min-height:84px;border-end-end-radius:30px;background:#062454;flex:0 0 auto}
+.customer-app .search{background:#fff;border:1.5px solid #cedaf0}
+.customer-app .search button{background:#e9effc;color:#062454;border-radius:22px}
+.customer-app .store-nav{padding-inline:20px;background:#e9effc}
+.customer-app .store-nav button{color:#062454;font-size:14px}
+.customer-app .store-nav .nav-links>button{padding:10px 15px;border-inline-end:1px solid #d3def1;border-radius:8px}
+.customer-app .store-nav .nav-links .active{border-color:transparent}
+.customer-app .nav-main{background:#062454!important;border-radius:9px!important}
+.customer-app .head-actions .counter i{background:#ffd000;color:#062454}
+.customer-app .head-actions .counter:last-child i{background:#e8212b;color:white}
+.customer-app .mobile-nav button{font-size:13px;min-height:65px}
+.customer-app .mobile-nav svg{width:25px;height:25px}
+.customer-app .mobile-nav button:hover:not(.active){background:#10376c}
+.customer-app .btn{gap:8px;min-height:44px;border-radius:10px;font-weight:800;padding:10px 17px}
+.customer-app .btn.primary{background:linear-gradient(100deg,#ffd000,#ffcb00);color:#062454;border:1px solid #eabb00}
+.customer-app .btn.secondary{background:#062454;color:#fff;border:1px solid #062454}
+.customer-app .btn.outline{background:white;border:1.7px solid #153b76;color:#062454}
+.customer-app .btn.outline-danger{background:#fff5f5;color:#bc1b2a;border:1.7px solid #d22a35}
+.customer-app .btn.whatsapp{background:#087f37;color:#fff;border:1px solid #087436}
+.customer-app .btn:disabled{background:#e9edf3;color:#55677b;border-color:#bcc9d9}
+.customer-app .btn:hover:not(:disabled){box-shadow:0 2px 7px #06245428;filter:brightness(.97)}
+.customer-page-title{display:flex;position:relative;justify-content:center;align-items:center;background:linear-gradient(110deg,#062454,#071c43);color:white;border-radius:14px;min-height:82px;padding:16px 125px;margin:0 0 18px;gap:15px}
+.customer-page-title h1{font-weight:900;margin:0;display:flex;align-items:center;justify-content:center;gap:12px;color:white;font-size:clamp(24px,3vw,40px)}
+.customer-page-title h1 svg{width:34px;height:34px;stroke-width:2.5}
+.customer-page-title .page-back{position:absolute;inset-inline-end:17px;color:white;display:flex;align-items:center;gap:7px;border:1px solid #90a7cd;border-radius:9px;padding:8px 11px;font-weight:bold}
+.customer-app .panel,.customer-app .product-card{background:#fff;border:1.5px solid #cbd8ee;border-radius:14px;box-shadow:0 2px 7px #08285808}
+.customer-app .section-head h2:after{width:48px}
+.customer-app .card-actions .btn{font-weight:bold}
+.customer-app .product-card .rating{color:#062454}
+.customer-app .price strong{font-size:24px;color:#062454}
+.customer-app .offer-badge{border-radius:20px;color:#062454;background:#ffd000}
+.customer-app .product-image .heart{color:#062454}.customer-app .product-image .heart.saved{color:#d92336}
+.customer-app .qty{background:white;border:1.5px solid #c3d1e9;border-radius:12px;color:#062454}
+.customer-app .qty button{min-width:31px;min-height:35px}
+.customer-app .qty button:disabled{color:#68768c}
+.customer-app .bill h3{background:#062454;color:white;border-radius:8px;padding:12px 14px;text-align:center;font-size:20px}
+.customer-app .bill-total{background:#e8effc;color:#062454;border-radius:8px;padding:12px;font-weight:900}
+.customer-app .bill-total strong{font-size:26px}
+.customer-app .delivery-progress{background:#e6eefc;color:#062454;border:1px solid #cfdbef;border-radius:13px}
+.customer-app .cart-row .photo{width:100px;height:86px}
+.customer-app .cart-row .icon.red{border:1px solid #eeb9c1;border-radius:8px;background:#fff3f4;color:#be2032}
+.customer-app .catalog-layout .tree{background:#eaf0fc}.customer-app .tree-row{border-bottom:1px solid #d4def0}
+.customer-app .subcats{gap:12px}
+.customer-app .subcats button{border:1.5px solid #c4d4ef;background:#eaf0fc;border-radius:12px;color:#062454;font-weight:800;min-height:70px;gap:10px}
+.customer-app .product-detail h1{color:#062454;font-size:clamp(25px,3vw,38px)}
+.customer-app .product-detail h2{font-size:30px;color:#062454}
+.customer-app .gallery-thumbs button.selected{border-color:#ffd000}
+.customer-app .auth-card{padding:0 24px 24px;border:1.5px solid #c3d2eb;max-width:600px;overflow:hidden}
+.auth-heading{display:flex;justify-content:center;align-items:center;gap:12px;background:#062454;color:white;padding:21px;margin:0 -24px 19px}
+.auth-heading h1{margin:0;color:white;font-size:28px}
+.customer-app .auth-card .brand{justify-content:center;margin:18px auto}
+.auth-field{position:relative;display:flex;align-items:center}
+.auth-field svg{position:absolute;inset-inline-start:12px;color:#062454}
+.customer-app .auth-field input{padding-inline-start:42px;min-height:48px;border-color:#c5d3ed}
+.google-g{font-size:23px;font-weight:900;color:#4285f4}
+.customer-app .auth-card .btn.outline{width:100%;background:#fff}
+.account-layout{display:grid;grid-template-columns:minmax(215px,30%) minmax(0,1fr);gap:20px;align-items:start}
+.customer-app .account-menu{padding:0;overflow:hidden}
+.account-menu button{display:flex;align-items:center;gap:15px;text-align:start;width:100%;padding:18px 21px;border-bottom:1px solid #d6e0f1;font-weight:800;font-size:17px;color:#062454;min-height:65px}
+.account-menu button:last-child{border:0}.account-menu button.active{background:#ffd000;color:#062454}.account-menu button:not(.active):hover{background:#e9effc}
+.account-menu button span{flex:1}
+.unread-count{background:#da182b;color:white;border-radius:50%;min-width:27px;height:27px;display:grid;place-items:center}
+.account-body{display:grid;gap:17px;min-width:0}
+.customer-app .profile-summary{display:flex;align-items:center;gap:18px;padding:20px;background:#eff4fc;margin:0;flex-wrap:wrap}
+.profile-avatar{border-radius:50%;background:#dce7fa;color:#062454;display:grid;place-items:center;width:103px;height:103px;flex:none}
+.profile-identity{flex:1;min-width:150px;overflow-wrap:anywhere}
+.profile-identity h2{font-size:27px;color:#062454;margin:0 0 8px}
+.profile-identity p{display:flex;align-items:center;gap:8px;font-size:15px;margin:6px 0}
+.customer-app .account-card{padding:0;overflow:hidden;margin:0}
+.account-card>h2,.contact-panel>h2,.customer-app .saved-addresses>h2,.customer-app .address-editor>h2{background:#e9effb;display:flex;gap:10px;align-items:center;padding:15px 19px;margin:0;color:#062454}
+.profile-data-row{display:flex;justify-content:space-between;align-items:center;gap:13px;padding:15px 18px;border-bottom:1px solid #dbe4f1}
+.profile-data-row:last-child{border-bottom:0}
+.profile-data-row>span{display:flex;align-items:center;gap:10px;font-weight:700}.profile-data-row>b{text-align:end;overflow-wrap:anywhere;min-width:0}
+.account-switch{width:52px;height:30px;border-radius:20px;background:#a9b6ca;padding:4px;display:flex;align-items:center;justify-content:flex-start;flex-shrink:0}
+.account-switch.on{background:#ffd000;justify-content:flex-end}.account-switch i{background:#fff;width:22px;height:22px;border-radius:50%;box-shadow:0 1px 4px #0003}.logout-account{width:100%;font-size:18px}
+.customer-app .contact-welcome{display:flex;align-items:center;gap:24px;background:#eaf0fd;margin-bottom:20px;padding:20px 30px}
+.contact-avatar,.contact-icon{display:grid;place-items:center;background:#dbe7fa;color:#062454;border-radius:50%;flex:none;width:68px;height:68px}
+.contact-avatar{width:96px;height:96px;background:#d6e4ff;border-bottom:5px solid #ffd000}
+.contact-welcome h2{font-size:28px;color:#062454}
+.contact-welcome p{margin:0}
+.customer-app .contact-panel{padding:0;overflow:hidden;max-width:1000px;margin-inline:auto}
+.contact-method{display:flex;align-items:center;gap:16px;margin:15px;padding:16px;border:1px solid #cbd8ee;border-radius:12px;background:#f8fafd}
+.contact-method>div{flex:1}.contact-method h3{font-size:21px;color:#062454;margin-bottom:4px}.contact-method p{margin:0;font-size:14px;color:#455b7a}
+.contact-method.contact-whatsapp{background:#edf9ee;border-color:#58b66b}
+.contact-whatsapp .contact-icon{color:white;background:#0a9b42}
+.contact-whatsapp p{color:#126b37}
+.address-layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start}
+.address-editor{order:-1}.customer-app .saved-addresses,.customer-app .address-editor{padding:16px}
+.customer-app .saved-addresses>h2,.customer-app .address-editor>h2{margin:-16px -16px 16px;border-radius:13px 13px 0 0}
+.customer-app .address-row{border:1px solid #c3d3ee;border-radius:10px;padding:12px;margin:10px 0;background:#fafcff;flex-wrap:wrap}
+.customer-app .address-row b{flex:1}.customer-app .address-row:first-of-type{border-color:#e9bc00;background:#fffdf3}
+.customer-app .address-editor>.btn.primary,.customer-app .saved-addresses>.btn.primary{width:100%}
+.customer-app .order-tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:thin}
+.order-tabs button{white-space:nowrap;background:#e8effb;color:#062454;border:1px solid #c4d4ef;border-radius:28px;padding:11px 20px;font-weight:800;flex:1}
+.order-tabs button.active{background:#062454;border-color:#062454;color:white}
+.customer-app .order-reference{max-width:none;display:grid;grid-template-columns:1fr 1fr 1.15fr 1.3fr .9fr auto;gap:12px;align-items:center;padding:16px;text-align:center}
+.order-reference>div{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;border-inline-end:1px solid #d2def0;min-width:0}
+.order-reference>div strong{font-size:21px}.order-reference>div span{display:flex;align-items:center;gap:6px}
+.order-reference .mini-products{justify-content:center;flex-wrap:wrap}.order-reference .mini-products .photo{width:42px;height:45px}
+.coupon-notice{display:flex;align-items:center;gap:12px;background:#e0eafa;border-radius:12px;padding:16px;margin-bottom:16px;font-weight:bold}
+.customer-app .coupon{max-width:none;padding:18px;min-height:115px}
+.customer-app .coupon-code{min-width:160px;border-radius:12px;background:#ffd000;font-size:18px;direction:inherit}
+.customer-app .coupon .status.delivered{font-size:15px;padding:10px 15px}
+.customer-app .notification{border:1px solid #cbd8ee;border-radius:13px;background:#f5f8fc;padding:17px;color:#062454}
+.customer-app .notification.unread{background:#e8effb;border-inline-start:4px solid #0d5cce}
+.customer-app .notification>svg:first-child{padding:12px;box-sizing:content-box;border-radius:50%;background:#d4e2fa}
+.customer-app .error-line,.customer-app .success-line{border-radius:10px;padding:12px}
+.customer-app .toast{background:#062454;color:white;bottom:83px;border:2px solid #ffd000}
+.customer-app[dir=ltr] .head-main{padding-inline:0 18px}
+@media(max-width:1000px){.customer-app .order-reference{grid-template-columns:1fr 1fr 1fr}.order-reference>div{border:0}.account-layout{grid-template-columns: minmax(180px,29%) minmax(0,1fr)}}
+@media(max-width:760px){
+ .customer-app .topbar{padding:5px 9px}.customer-app .topbar>div{width:100%;justify-content:space-between;gap:3px}.customer-app .topbar button{padding:7px 5px;font-size:11px}.customer-app .topbar .language-button{padding:6px 10px}
+ .customer-app .head-main,.customer-app[dir=ltr] .head-main{padding:0;gap:6px;min-height:0}
+ .customer-app .logo-button{flex:1;min-height:71px;padding:10px}
+ .customer-app .store-nav{padding-inline:10px}
+ .customer-app .store-nav .nav-links>button{padding:9px 11px;font-size:12px}
+ .customer-app .menu-label{display:none}
+ .customer-page-title{padding:15px 9px;min-height:68px;justify-content:center;flex-wrap:wrap;gap:6px;margin-bottom:13px}
+ .customer-page-title h1{font-size:24px;flex:1;gap:7px}.customer-page-title h1 svg{width:24px;height:24px}
+ .customer-page-title .page-back{position:static;padding:7px;font-size:12px}
+ .account-layout{display:flex;flex-direction:column;gap:13px}.customer-app .account-menu{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:12px;order:2}
+ .account-menu button{font-size:13px;min-height:48px;gap:8px;padding:11px;border-inline-end:1px solid #d6e0f1}.account-menu button svg{width:19px;height:19px}
+ .account-body{width:100%;gap:13px}.customer-app .profile-summary{padding:14px;gap:12px}.profile-avatar{width:66px;height:66px}.profile-avatar svg{width:38px;height:38px}.profile-identity h2{font-size:22px}.profile-identity p{font-size:12px}.profile-summary>.btn{width:100%}.profile-data-row{padding:12px;font-size:13px}
+ .customer-app .contact-welcome{padding:15px;gap:14px}.contact-avatar{width:62px;height:62px}.contact-avatar svg{width:35px;height:35px}.contact-welcome h2{font-size:21px}.contact-welcome p{font-size:13px}
+ .contact-method{flex-wrap:wrap;margin:12px;padding:13px;gap:10px}.contact-method .contact-icon{width:49px;height:49px}.contact-method h3{font-size:17px}.contact-method>a{width:100%}
+ .address-layout{grid-template-columns:1fr}.address-editor{order:0}.customer-app .auth-card{padding:0 15px 18px}.auth-heading{margin:0 -15px 15px}.auth-heading h1{font-size:23px}
+ .customer-app .order-reference{grid-template-columns:1fr 1fr;padding:12px;gap:10px}.order-reference>div strong{font-size:17px}.order-reference>div span{font-size:12px}
+ .customer-app .coupon-code{min-width:108px;font-size:14px}.customer-app .coupon{padding:12px}
+ .customer-app .cart-row .photo{width:70px;height:70px}.customer-app .mobile-nav button{font-size:11px;min-height:61px}
+}
