@@ -1,3 +1,4 @@
+import BannerCarousel from './components/BannerCarousel';
 import {tr,useLanguage,language,setLanguage,locale,nameOf} from './i18n';
 import {demoSettings,testAddress,testCategory} from '../functions/demo-mode';
 import {homeLayout} from './components/HomeLayout';
@@ -9,7 +10,7 @@ import {AccountView,ContactView,PageHeading,LanguageButton,WhatsAppIcon} from '.
 import {accountDestination,checkoutDestination} from './account-flow';
 import {catalogSpec,useCatalogPage,useProductsByIds,useProductReviews,PAGE_SIZE} from './catalog';
 function App(){const english=useLanguage()==='en';
- const [bannerIndex,setBannerIndex]=useState(0),[orderFilter,setOrderFilter]=useState('all'),[checkoutIntent,setCheckoutIntent]=useState(false);
+ const [orderFilter,setOrderFilter]=useState('all'),[checkoutIntent,setCheckoutIntent]=useState(false);
  const source=useData();const isDemo=source.settings.demoMode===true,raw={...source,settings:demoSettings(source.settings),categories:source.categories.filter(c=>!!c.demo===isDemo),offers:isDemo?[]:source.offers.filter(o=>!o.demo),banners:isDemo?[]:source.banners,coupons:source.coupons.filter(c=>!!c.demo===isDemo)};const session=useSession();const user=session.user?raw.customers.find(c=>c.id===session.user.uid)||null:null;const [route,go]=useRoute();const [cart,setCart]=useState(()=>getLocal('aseel-cart',[]));const [fav,setFav]=useState(()=>getLocal('aseel-fav',[]));const [selected,setSelected]=useState(()=>getLocal('aseel-coupon',null));const [drawer,setDrawer]=useState(false),[search,setSearch]=useState(''),[searchTerm,setSearchTerm]=useState(''),[favLimit,setFavLimit]=useState(PAGE_SIZE);const baseSpec=catalogSpec(route,raw.categories,raw.offers,searchTerm),spec=baseSpec&&({...baseSpec,...(isDemo?{categories:[testCategory]}:{})});
  const listing=useCatalogPage(spec,raw.catalogVersion);
  const cartRoute=['cart','checkout','coupons'].includes(route),detailId=route.startsWith('product/')?route.split('/')[1]:null;
@@ -34,9 +35,9 @@ function App(){const english=useLanguage()==='en';
  function Cards({products,paged=false}){return <>{tr(paged&&listing.error?<div className='error-line'>{tr("تعذر تحميل المنتجات")} <Button onClick={listing.retry}>{tr("إعادة المحاولة")}</Button></div>:paged&&listing.busy&&!products.length?<p>{tr("جارٍ تحميل المنتجات...")}</p>:products.length?<div className="product-grid">{tr(products.map(p=><ProductCard key={p.id} p={p} data={data} view={()=>go('product/'+p.id)} add={q=>add(p,q)} favorite={fav.includes(p.id)} toggle={()=>toggleFav(p)} english={english}/>))}</div>:<Empty>{tr("لا توجد منتجات في هذا القسم")}</Empty>)}{tr(paged&&!listing.error&&listing.more&&<LoadMore busy={listing.busy} load={listing.loadMore}/>)}</>}
  let content;
  if(route==='home'){
- const banners=data.banners.filter(b=>b.enabled&&data.offers.some(o=>o.id===b.offerId&&active(o)));const banner=banners[bannerIndex%banners.length];
+ const banners=data.banners.filter(b=>b.enabled&&data.offers.some(o=>o.id===b.offerId&&active(o)));
  const blocks={
- banner:banner?<section className="hero"><div className="hero-copy"><div className="hero-kicker">{tr(english?data.settings.nameEn:data.settings.name)}</div><h1>{tr(english?banner.titleEn||banner.title:banner.title)}</h1><p>{tr(english?banner.subtitleEn||banner.subtitle:banner.subtitle)}</p><Button onClick={()=>go('offer/'+banner.offerId)}>{t('تسوق الآن','Shop now')} <ArrowLeft size={18}/></Button></div><div className="hero-img"><Photo asset={banner.asset??null} image={banner.image}/></div>{tr(banners.length>1&&<div className="hero-controls">{tr(banners.map((b,i)=><button type="button" key={b.id} aria-label={tr("عرض "+b.title)} className={b.id===banner.id?"active":""} onClick={()=>setBannerIndex(i)}/>))}</div>)}</section>:null,
+ banner:banners.length?<BannerCarousel banners={banners} settings={data.settings} go={go}/>:null,
  categories:!childrenOf(data.categories,null).length?<Empty>{tr("لا توجد أقسام منشورة حالياً")}</Empty>:<div className="category-grid">{tr(childrenOf(data.categories,null).map(c=><button className="category" key={c.id} onClick={()=>go('category/'+c.id)}><Photo asset={c.asset} image={c.image}/><strong>{tr(english?c.en||c.name:c.name)}</strong></button>))}</div>,
  products:<Cards products={listing.rows.filter(p=>!!p.demo===isDemo)}/>
  };

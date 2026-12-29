@@ -36,3 +36,18 @@
 }
 .password-control .password-toggle:hover{background:#e9effb}
 .password-control .password-toggle:focus-visible{outline:2px solid #1f67be;outline-offset:0}
+
+/* Multiple banner images in the admin editor */
+.banner-image-editor{border:1px solid #d8e2ed;border-radius:12px;padding:14px;min-width:0;margin:12px 0}
+.banner-image-editor legend{font-weight:700;padding-inline:6px;color:var(--navy)}
+.banner-image-editor legend small{margin-inline-start:8px;font-weight:500;color:#62738b}
+.banner-image-editor p{font-size:.85rem;line-height:1.5;margin:0 0 12px}
+.banner-image-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:10px}
+.banner-image-preview{border:1px solid #d8e2ed;border-radius:10px;overflow:hidden;min-width:0}
+.banner-image-preview .photo{aspect-ratio:16/9;object-fit:contain;border-radius:0}
+.banner-image-actions{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:5px}
+.banner-image-actions .icon{width:30px;min-width:0;padding:3px;min-height:30px}
+.banner-image-actions strong{padding-inline:4px;font-size:12px}
+.banner-image-actions button:disabled{opacity:.35;cursor:not-allowed}
+.banner-upload-label{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;margin-block:12px 0;color:var(--navy);font-weight:700}
+.banner-upload-label input{width:100%}

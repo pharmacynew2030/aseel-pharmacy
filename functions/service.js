@@ -1,3 +1,4 @@
+import {validBannerImages,bannerImageFields,bannerImageList} from './banner-slides.js';
 import {demoSettings,demoProducts,testAddress,testCategory} from './demo-mode.js';
 import {normalizeBarcode,validateIntake} from './product-intake.js';
 import {createOrder,amendOrder,adminTransition,respond,expire,reviewOrder,STATUS,REASON,OUTSIDE,inRange,validQuantity,descendantIds} from './domain.js';
@@ -56,7 +57,7 @@ function catalogValue(c,x,id){
  }
  if(c==='offers')return {id,...discountFields(x)};
  if(c==='coupons'){demand(integer(x.min)&&integer(x.maxUses??0,0,1000000)&&integer(x.maxPerCustomer??0,0,1000000)&&(!x.phone||phone(x.phone)),'راجع الحد الأدنى أو رقم العميل');return {id,...discountFields(x),min:x.min,maxUses:x.maxUses??0,maxPerCustomer:x.maxPerCustomer??0,phone:x.phone||'',customerId:''}}
- if(c==='banners'){demand(str(x.title,150)&&txt(x.subtitle||'',250)&&safeId(x.offerId)&&bool(x.enabled)&&image(x.image),'راجع بيانات البانر');return {id,title:x.title,subtitle:x.subtitle||'',titleEn:txt(x.titleEn||'',150)?x.titleEn||'':'',subtitleEn:txt(x.subtitleEn||'',250)?x.subtitleEn||'':'',offerId:x.offerId,enabled:x.enabled,image:x.image||'',asset:null}}
+ if(c==='banners'){demand(str(x.title,150)&&txt(x.subtitle||'',250)&&safeId(x.offerId)&&bool(x.enabled)&&validBannerImages(x,image),'راجع بيانات البانر');return {id,title:x.title,subtitle:x.subtitle||'',titleEn:txt(x.titleEn||'',150)?x.titleEn||'':'',subtitleEn:txt(x.subtitleEn||'',250)?x.subtitleEn||'':'',offerId:x.offerId,enabled:x.enabled,...bannerImageFields(bannerImageList(x)),asset:null}}
  fail('قسم غير متاح');
 }
 const mapPerm={settings:'settings',products:'products',categories:'categories',offers:'offers',banners:'offers',coupons:'coupons'};

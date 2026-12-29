@@ -67,3 +67,22 @@ test('Coupon global and per-customer usage limits are enforced by order calculat
  assert.equal(calculate(cart,{...data,coupons:[{...coupon,usedCount:0}]},customer).coupon,null);
  assert.equal(calculate(cart,{...data,coupons:[{...coupon,usedCount:0}]},{...customer,couponUses:{}}).coupon?.id,'c');
 });
+
+test('Admin saves, updates and validates banner galleries without changing products',async()=>{
+ const db=memoryDb(),trusted='https://res.cloudinary.com/test/image/upload/',svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:x=>x.startsWith(trusted)});
+ db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
+ db.docs.set('offers/offer-a',{id:'offer-a',name:'Test offer',enabled:true});
+ const product={id:'product-a',image:trusted+'product.jpg',images:[trusted+'product2.jpg']};
+ db.docs.set('products/product-a',product);
+ const save=value=>svc.api({auth:{uid:'owner'},data:{action:'catalogChanges',changes:[{collection:'banners',id:'banner-a',value}]}});
+ const common={title:'Test banner',subtitle:'',offerId:'offer-a',enabled:true};
+ await save({...common,image:trusted+'legacy.jpg'});
+ assert.deepEqual(db.docs.get('banners/banner-a').images,[]);
+ await save({...common,image:trusted+'first.jpg',images:[trusted+'second.jpg',trusted+'third.jpg']});
+ assert.deepEqual(db.docs.get('banners/banner-a').images,[trusted+'second.jpg',trusted+'third.jpg']);
+ await save({...common,image:trusted+'third.jpg',images:[trusted+'first.jpg']});
+ assert.equal(db.docs.get('banners/banner-a').image,trusted+'third.jpg');
+ assert.deepEqual(db.docs.get('banners/banner-a').images,[trusted+'first.jpg']);
+ await assert.rejects(save({...common,image:trusted+'first.jpg',images:['https://untrusted.example/a']}),/راجع بيانات البانر/);
+ assert.deepEqual(db.docs.get('products/product-a'),product);
+});
