@@ -51,3 +51,18 @@
 .banner-image-actions button:disabled{opacity:.35;cursor:not-allowed}
 .banner-upload-label{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;margin-block:12px 0;color:var(--navy);font-weight:700}
 .banner-upload-label input{width:100%}
+
+/* One consistent precision control for both customer and admin maps. */
+.precise-location-control{margin:10px 0 14px;display:grid;gap:7px;justify-items:start}
+.precise-location-control p{margin:0}
+.precise-location-control .error-line{width:100%;font-size:13px}
+.precise-location-control .location-accuracy{display:flex;align-items:center;gap:6px;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.4}
+.location-accuracy-ok{background:#e6f4ff;color:#123d69}
+.location-accuracy-low{background:#fff3d2;color:#825819}
+.precise-location-control .error-line svg{vertical-align:middle}
+
+.range-diagnostic{display:grid;gap:10px;margin-top:12px}
+.range-diagnostic .btn{justify-self:start}
+.range-diagnostic-result{border:1px solid #dbe4ee;border-radius:9px;padding:10px;display:grid;gap:6px}
+.range-diagnostic-result p,.range-diagnostic-result .success-line,.range-diagnostic-result .error-line{margin:0;font-size:13px}
+.range-diagnostic-result .error-line svg{vertical-align:middle}

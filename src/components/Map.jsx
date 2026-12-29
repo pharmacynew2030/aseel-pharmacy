@@ -27,10 +27,10 @@ function fitDeliveryRange(map,branch,radius,duration=0){
  const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
  map.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:28,maxZoom:16,duration});
 }
-export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false}){
- const el=useRef(null),refs=useRef({}),onPick=useRef(onChange),ready=useRef(onReady),latest=useRef({point,branch,radius,fitRange});
+export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false,accuracy=null,focus=0}){
+ const el=useRef(null),refs=useRef({}),onPick=useRef(onChange),ready=useRef(onReady),latest=useRef({point,branch,radius,fitRange,accuracy,focus});
  const [status,setStatus]=useState('loading'),[attempt,retry]=useState(0);
- onPick.current=onChange;ready.current=onReady;latest.current={point,branch,radius,fitRange};
+ onPick.current=onChange;ready.current=onReady;latest.current={point,branch,radius,fitRange,accuracy,focus};
  useEffect(()=>{
   let dead=false,map,marker,failed=false,loaded=false;
   ready.current?.(false);setStatus('loading');
@@ -51,17 +51,20 @@ export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false
     if(dead||failed)return;
     try{
      preferLocalNames(map);
-     const {point:p,branch,radius,fitRange}=latest.current;
+     const {point:p,branch,radius,fitRange,accuracy,focus}=latest.current;
      map.addSource('aseel-delivery-range',{type:'geojson',data:deliveryCircle(branch,Number(radius))});
      const before=(map.getStyle().layers||[]).find(l=>l.type==='symbol')?.id;
      map.addLayer({id:'aseel-range-fill',type:'fill',source:'aseel-delivery-range',paint:{'fill-color':'#20385c','fill-opacity':0.06}},before);
      map.addLayer({id:'aseel-range-outline',type:'line',source:'aseel-delivery-range',paint:{'line-color':'#20385c','line-opacity':0.8,'line-width':2.5}},before);
+     map.addSource('aseel-gps-accuracy',{type:'geojson',data:deliveryCircle(p,Number(accuracy)/1000,48)});
+     map.addLayer({id:'aseel-gps-fill',type:'fill',source:'aseel-gps-accuracy',paint:{'fill-color':'#2489dc','fill-opacity':0.18}},before);
+     map.addLayer({id:'aseel-gps-outline',type:'line',source:'aseel-gps-accuracy',paint:{'line-color':'#2489dc','line-opacity':0.8,'line-width':1.5}},before);
      marker=new Marker({draggable:true,color:'#20385c'}).setLngLat([p.lng,p.lat]).addTo(map);
      marker.getElement().setAttribute('aria-label','دبوس تحديد الموقع، يمكنك تحريكه');
      const choose=lngLat=>{if(dead||failed||!loaded)return;const wrapped=lngLat.wrap();const point={lat:wrapped.lat,lng:wrapped.lng};marker.setLngLat(wrapped);onPick.current?.(point)};
      map.on('click',e=>choose(e.lngLat));
      marker.on('dragend',()=>choose(marker.getLngLat()));
-     refs.current={map,marker,lastRadius:radius};
+     refs.current={map,marker,lastRadius:radius,lastFocus:focus};
      if(fitRange)fitDeliveryRange(map,branch,radius);else map.jumpTo({center:[p.lng,p.lat]});
      map.once('idle',()=>{
       if(dead||failed)return;
@@ -76,11 +79,17 @@ export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false
   const {map,marker}=refs.current;
   if(map&&marker){
    const current=marker.getLngLat();
-   if(current.lat!==point.lat||current.lng!==point.lng){marker.setLngLat([point.lng,point.lat]);map.easeTo({center:[point.lng,point.lat],duration:250});}
+   const focusChanged=refs.current.lastFocus!==focus;
+   if(current.lat!==point.lat||current.lng!==point.lng||focusChanged){
+    marker.setLngLat([point.lng,point.lat]);
+    map.easeTo({center:[point.lng,point.lat],...(focusChanged?{zoom:accuracy<=30?19:accuracy<=150?17:15}:{}),duration:350});
+   }
+   refs.current.lastFocus=focus;
+   map.getSource('aseel-gps-accuracy')?.setData(deliveryCircle(point,Number(accuracy)/1000,48));
    map.getSource('aseel-delivery-range')?.setData(deliveryCircle(branch,Number(radius)));
    if(fitRange&&refs.current.lastRadius!==radius){fitDeliveryRange(map,branch,radius,250);refs.current.lastRadius=radius;}
   }
- },[point.lat,point.lng,branch?.lat,branch?.lng,radius,fitRange]);
+ },[point.lat,point.lng,branch?.lat,branch?.lng,radius,fitRange,accuracy,focus]);
  return <><div className="delivery-map-shell">
   <div ref={el} dir="ltr" className="google-map" aria-label={tr("خريطة تحديد الموقع")} style={{height:330,borderRadius:12,background:'#f2f4f7'}}/>
   {tr(status==='loading'&&<div className="map-loading" role="status">{tr("جاري تحميل الخريطة…")}</div>)}

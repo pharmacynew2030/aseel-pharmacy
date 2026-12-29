@@ -1,7 +1,7 @@
 import {validBannerImages,bannerImageFields,bannerImageList} from './banner-slides.js';
 import {demoSettings,demoProducts,testAddress,testCategory} from './demo-mode.js';
 import {normalizeBarcode,validateIntake} from './product-intake.js';
-import {createOrder,amendOrder,adminTransition,respond,expire,reviewOrder,STATUS,REASON,OUTSIDE,inRange,validQuantity,descendantIds} from './domain.js';
+import {createOrder,amendOrder,adminTransition,respond,expire,reviewOrder,STATUS,REASON,OUTSIDE,inRange,distanceKm,validQuantity,descendantIds} from './domain.js';
 import {normalizePhone,searchKeys} from './catalog-keys.js';
 
 export function createService({db,auth,HttpsError,increment,validImage,push=null,onNotices=()=>{}}){
@@ -178,13 +178,24 @@ async function profile(req,uid,p){
   t.set(owner,{uid});t.set(r,{name:p.name.trim(),phone:number,email:req.auth.token.email,addresses:s.data()?.addresses||[],couponUses:s.data()?.couponUses||{},whatsappOptIn:p.whatsappOptIn===true,updated:Date.now()});
  });return {ok:true};
 }
-async function addresses(req,uid,p){
+// Use the same strict check for address writes and the owner's read-only range diagnostic.
+ function validateDeliveryAddress(a,cfg){demand(inRange(a,cfg),OUTSIDE)}
+ async function testDeliveryRange(uid){
+  await requireStaff(uid,'settings');
+  const cfg=(await doc('settings','main').get()).data();
+  demand(cfg?.deliveryReady&&point(cfg.branch)&&Number.isFinite(cfg.radiusKm)&&cfg.radiusKm>0,'نطاق التوصيل لم يضبط بعد','failed-precondition');
+  const direction=cfg.branch.lat>0?-1:1;
+  const sample=km=>({lat:cfg.branch.lat+direction*km/6371*180/Math.PI,lng:cfg.branch.lng});
+  const inspect=p=>{try{validateDeliveryAddress(p,cfg);return {allowed:true,message:'الموقع داخل نطاق التوصيل',distance:distanceKm(cfg.branch,p)}}catch(e){if(e.message!==OUTSIDE)throw e;return {allowed:false,message:e.message,distance:distanceKm(cfg.branch,p)}}};
+  return {radius:cfg.radiusKm,inside:inspect(sample(cfg.radiusKm/2)),outside:inspect(sample(cfg.radiusKm+Math.max(25,cfg.radiusKm)))};
+ }
+ async function addresses(req,uid,p){
  demand(Array.isArray(p.addresses)&&p.addresses.length<=20&&new Set(p.addresses.map(a=>a.id)).size===p.addresses.length,'حد المواقع المحفوظة 20');
  demand(p.addresses.every(a=>safeId(a.id)&&str(a.name,80)&&point(a)), 'راجع بيانات الموقع');
  await db.runTransaction(async t=>{const r=doc('customers',uid),[s,setting]=await getAll(t,[r,doc('settings','main')]);
  demand(customerAuth(req)&&s.exists&&phone(s.data().phone)&&s.data().email===req.auth.token.email,'أكمل البيانات أولاً');
  const old=s.data().addresses||[],cfg=setting.data();demand(cfg?.deliveryReady,'نطاق التوصيل لم يضبط بعد');
- for(const a of p.addresses){const existing=old.find(x=>x.id===a.id);if(!existing||existing.lat!==a.lat||existing.lng!==a.lng||existing.name!==a.name)demand(inRange(a,cfg),OUTSIDE)}
+ for(const a of p.addresses){const existing=old.find(x=>x.id===a.id);if(!existing||existing.lat!==a.lat||existing.lng!==a.lng||existing.name!==a.name)validateDeliveryAddress(a,cfg)}
  t.update(r,{addresses:p.addresses.map(a=>({id:a.id,name:a.name,lat:a.lat,lng:a.lng}))})});return {ok:true};
 }
 async function markRead(uid,ids){
@@ -235,6 +246,7 @@ async function api(req){
    case 'setDemoMode':return await setDemoMode(uid,p.enabled);
    case 'profile':return await profile(req,uid,p);
    case 'addresses':return await addresses(req,uid,p);
+   case 'testDeliveryRange':return await testDeliveryRange(uid);
    case 'submit':return await submit(req,uid,p);
    case 'amend':case 'transition':case 'respond':case 'review':return await mutateOrder(uid,p,p.action);
    case 'catalogChanges':return await catalogChanges(uid,p.changes);

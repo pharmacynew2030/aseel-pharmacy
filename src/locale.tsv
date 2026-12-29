@@ -749,3 +749,18 @@
 اسم حساب Cloudinary غير صحيح أو غير موجود	Cloudinary account name is invalid or missing
 مفاتيح خدمة الصور غير مكتملة	Image service credentials are incomplete
 تعذر رفع الصورة	Could not upload the photo
+
+جارٍ تحديد الموقع بأعلى دقة، انتظر لحظات...	Finding your most accurate location, please wait…
+جارٍ تحسين دقة الموقع...	Improving location accuracy…
+دقة الموقع غير كافية. حرّك الدبوس أو اضغط على موقعك الصحيح على الخريطة قبل الحفظ.	Location accuracy is too low. Move the pin or tap your exact location on the map before saving.
+الموقع قريب من حدود التوصيل. حدّد الدبوس بدقة على الخريطة قبل الحفظ.	Your location is near the delivery boundary. Confirm the exact pin on the map before saving.
+تعذر تحديد الموقع. فعّل الموقع الدقيق في إعدادات الجهاز أو حدّد الدبوس يدوياً.	Cannot locate you. Enable precise location in device settings or select the pin manually.
+لم يُسمح بتحديد الموقع. اسمح بالموقع الدقيق أو حدّد الدبوس يدوياً.	Location permission was denied. Allow precise location or select the pin manually.
+الدقة التقديرية	Estimated accuracy
+متر	m
+
+اختبار نطاق التوصيل المحفوظ	Test saved delivery area
+جارٍ اختبار النطاق...	Testing delivery area…
+النطاق المحفوظ	Saved delivery radius
+اختبار فقط — لم يتم حفظ أي عنوان أو تعديل موقع الصيدلية.	Test only — no address saved and pharmacy location unchanged.
+كم	km

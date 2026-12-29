@@ -86,3 +86,30 @@ test('Admin saves, updates and validates banner galleries without changing produ
  await assert.rejects(save({...common,image:trusted+'first.jpg',images:['https://untrusted.example/a']}),/راجع بيانات البانر/);
  assert.deepEqual(db.docs.get('products/product-a'),product);
 });
+
+test('Delivery geofence rejects NEW and EDITED out-of-range addresses before writing, and rechecks checkout',async()=>{
+ const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true});
+ const settings={branch:{lat:26.3,lng:43.9},radiusKm:5,deliveryReady:true,deliveryFee:1000,freeThreshold:10000,payments:[{id:'cash',label:'Cash',enabled:true}]};
+ db.docs.set('settings/main',settings);db.docs.set('staff/geo-owner',{role:'owner',active:true,permissions:[]});db.docs.set('products/test-product',{id:'test-product',name:'Test',en:'Test',price:1000,visible:true,category:'test'});
+ const customer=(action,p={})=>svc.api({auth:{uid:'geo-client',token:{email:'geo@test.invalid',firebase:{sign_in_provider:'password'}}},data:{action,...p}});
+ await customer('profile',{name:'Isolated geofence test',phone:'+966500000101'});
+ const save=addresses=>customer('addresses',{addresses});
+ const before=structuredClone([...db.docs]);
+ const diagnostic=await svc.api({auth:{uid:'geo-owner'},data:{action:'testDeliveryRange'}});
+ assert.equal(diagnostic.radius,5);assert(diagnostic.inside.allowed);assert(!diagnostic.outside.allowed);
+ assert.equal(diagnostic.outside.message,'هذا الموقع خارج نطاق توصيل الصيدلية');assert(Math.abs(diagnostic.outside.distance-30)<1e-8);assert.deepEqual([...db.docs],before);
+ await assert.rejects(customer('testDeliveryRange'),/صلاحية/);
+ const home={id:'home',name:'Home',lat:26.3,lng:43.9},far={id:'far',name:'Outside',lat:26.6,lng:43.9};
+ const exact='هذا الموقع خارج نطاق توصيل الصيدلية';
+ await assert.rejects(save([far]),e=>e.message===exact);
+ assert.deepEqual(db.docs.get('customers/geo-client').addresses,[]);
+ await save([home]);assert.deepEqual(db.docs.get('customers/geo-client').addresses,[home]);
+ // Both adding a second far address and editing the existing address fail atomically.
+ await assert.rejects(save([home,far]),e=>e.message===exact);
+ await assert.rejects(save([{...far,id:'home'}]),e=>e.message===exact);
+ assert.deepEqual(db.docs.get('customers/geo-client').addresses,[home]);
+ // Simulate a later admin range/location change; checkout must independently reject old outside addresses.
+ db.docs.set('settings/main',{...settings,branch:{lat:26.6,lng:43.9}});
+ await assert.rejects(customer('submit',{cart:[{id:'test-product',qty:1}],requestId:'attempt',addressId:'home',payment:'cash'}),e=>e.message===exact);
+ assert(![...db.docs.keys()].some(k=>k.startsWith('orders/')));
+});

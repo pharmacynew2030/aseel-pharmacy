@@ -59,8 +59,11 @@ try{
  assert.equal(e.size,1);assert.equal(next.size,1);assert.notEqual(e.docs[0].id,next.docs[0].id);
  assert.equal((await getDocs(query(collection(customer.fire,'products'),where('visible','==',true),where('searchKeys','array-contains','product p1'),orderBy(documentId()),limit(24)))).size,1);
  assert.equal((await getDocs(query(collection(customer.fire,'products'),where('visible','==',true),where('category','in',['skin']),orderBy(documentId()),limit(24)))).size,2);
- await assert.rejects(customer.api('addresses',{addresses:[{id:'outside',name:'Outside',lat:0,lng:0}]}),/خارج نطاق/);
+ await assert.rejects(customer.api('addresses',{addresses:[{id:'outside',name:'Outside',lat:26.6,lng:43.9}]}),e=>e.message==='هذا الموقع خارج نطاق توصيل الصيدلية');
+ assert.deepEqual((await getDoc(doc(customer.fire,'customers',customerId))).data().addresses,[]);
  await customer.api('addresses',{addresses:[{id:'home',name:'Home',lat:26.3,lng:43.9}]});
+ await assert.rejects(customer.api('addresses',{addresses:[{id:'home',name:'Outside',lat:26.6,lng:43.9}]}),e=>e.message==='هذا الموقع خارج نطاق توصيل الصيدلية');
+ assert.equal((await getDoc(doc(customer.fire,'customers',customerId))).data().addresses[0].lat,26.3);
  await assert.rejects(customer.api('submit',{requestId:'bad',cart:[{id:'p1',qty:1}],addressId:'home',payment:'mada'}));
  let received=false;
  const live=new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{stop();reject(Error('Realtime listener timed out'))},15000);const stop=onSnapshot(query(collection(owner.fire,'orders')),snap=>{if(snap.docs.some(d=>d.data().userId===customerId)){received=true;clearTimeout(timeout);stop();resolve()}},reject)});

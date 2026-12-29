@@ -417,11 +417,19 @@
 }
 
 /* Only homepage banners autoplay; product galleries remain click-controlled. */
-.customer-app .banner-carousel .hero-img{isolation:isolate;min-height:100%;min-width:0}
-.customer-app .banner-carousel .hero-img .banner-frame{position:absolute;inset:0;display:grid;place-items:center;opacity:0;z-index:1;transition:opacity .62s ease-in-out}
+.customer-app .banner-carousel .hero-img{isolation:isolate;flex:0 0 48%;width:48%;min-height:320px;min-width:0;max-height:none;border-radius:0;border-inline-start:4px solid #ffca00;background:#f6f8fc}
+.customer-app[dir="ltr"] .banner-carousel .hero-img{border-radius:0}
+.customer-app .banner-carousel{min-height:320px}
+@media(max-width:760px){.customer-app .banner-carousel .hero-img{flex-basis:44%;width:44%;min-height:260px}}
+@media(max-width:560px){
+ .customer-app .banner-carousel{flex-direction:column;min-height:0}
+ .customer-app .banner-carousel .hero-img{order:-1;flex:none;width:100%;height:clamp(190px,56vw,270px);min-height:0;border-inline-start:0;border-block-end:4px solid #ffca00}
+ .customer-app .banner-carousel .hero-copy{padding:16px 18px}
+}
+.customer-app .banner-carousel .hero-img .banner-frame{position:absolute;inset:8px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;opacity:0;z-index:1;transition:opacity .62s ease-in-out;background:#f6f8fc}
 .customer-app .banner-carousel .hero-img .banner-frame-ready{opacity:1}
 .customer-app .banner-carousel .hero-img .banner-frame-back{opacity:1;z-index:0;transition:none}
-.customer-app .banner-carousel .hero-img .banner-frame .photo{height:100%;width:100%;max-width:none;max-height:none;object-fit:cover;aspect-ratio:auto}
+.customer-app .banner-carousel .hero-img .banner-frame .photo{height:100%;width:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain;object-position:center;aspect-ratio:auto}
 .customer-app .banner-carousel .hero-copy{min-width:0;overflow-wrap:anywhere}
 .customer-app .banner-playback{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:14px;color:#e9f0fa;font-size:12px;font-variant-numeric:tabular-nums}
 .customer-app .banner-playback button{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;padding:0;border:1px solid #ffffff40;border-radius:8px;background:#ffffff14;color:white}
