@@ -4,9 +4,39 @@ import {bannerSlides,BANNER_INTERVAL_MS} from '../../functions/banner-slides';
 import {Button,Photo} from './shared';
 import {language,tr} from '../i18n';
 
+// Use the image's own light border colour when readable. The real foreground
+// remains contained; darken blending is enabled only for neutral light edges.
+// If an image host does not allow sampling, it still displays normally.
+const edgeCache=new Map();
+function useBannerEdge(url){
+ const [edge,setEdge]=useState(()=>edgeCache.get(url)||null);
+ useEffect(()=>{
+  if(!url||edgeCache.has(url)){setEdge(edgeCache.get(url)||null);return}
+  let dead=false;const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{let value=null;try{
+   const c=document.createElement('canvas');c.width=c.height=20;
+   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,20,20);
+   const pixels=ctx.getImageData(0,0,20,20).data,light=[];
+   let total=0;
+   for(let y=0;y<20;y++)for(let x=0;x<20;x++){
+    if(x!==0&&x!==19&&y!==0&&y!==19)continue;
+    const i=(y*20+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
+    total++;
+    if(a>240&&Math.min(r,g,b)>=205&&Math.max(r,g,b)-Math.min(r,g,b)<=28)light.push([r,g,b]);
+   }
+   if(light.length>=total*.78){const avg=[0,1,2].map(i=>Math.round(light.reduce((sum,p)=>sum+p[i],0)/light.length));value='rgb('+avg.join(',')+')'}
+  }catch{}
+   edgeCache.set(url,value);if(!dead)setEdge(value);
+  };
+  img.onerror=()=>{edgeCache.set(url,null);if(!dead)setEdge(null)};
+  img.src=url;
+  return()=>{dead=true;img.onload=img.onerror=null};
+ },[url]);return edge;
+}
 function BannerFrame({slide,background=false}){
  const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
- return <div aria-hidden="true" className={'banner-frame'+(background?' banner-frame-back':'')+(ready||failed||!slide.image?' banner-frame-ready':'')}>
+ const edge=useBannerEdge(slide.image);
+ return <div aria-hidden="true" className={'banner-frame'+(background?' banner-frame-back':'')+(ready||failed||!slide.image?' banner-frame-ready':'')+(edge?' banner-light-edge':'')} style={edge?{'--banner-edge':edge}:undefined}>
   {slide.image&&!failed&&<img className="banner-ambient" src={slide.image} alt="" decoding="async"/>}
   <div className="banner-photo-safe">{slide.image&&!failed?<img className="photo" alt="" src={slide.image} decoding="async" onLoad={()=>setReady(true)} onError={()=>setFailed(true)}/>:<Photo asset={slide.banner.asset??null}/>}</div>
  </div>

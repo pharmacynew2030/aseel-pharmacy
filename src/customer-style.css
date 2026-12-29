@@ -429,6 +429,10 @@
 .customer-app .banner-carousel .hero-img .banner-ambient{position:absolute;inset:-15%;width:130%;height:130%;max-width:none;object-fit:cover;filter:blur(30px) saturate(.8);opacity:.42;pointer-events:none}
 .customer-app .banner-carousel .hero-img .banner-frame::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,#e6eef830,transparent 45%,#8da9ce28);z-index:0}
 .customer-app .banner-carousel .hero-img .banner-photo-safe{position:absolute;inset-block:8%;inset-inline-start:22%;inset-inline-end:2%;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);place-items:center;z-index:1}
+.customer-app .banner-carousel .hero-img .banner-light-edge{background:radial-gradient(ellipse at 40% 50%,var(--banner-edge) 0%,var(--banner-edge) 57%,#dce7f6 100%)}
+.customer-app .banner-carousel .hero-img .banner-light-edge .banner-ambient{opacity:.16}
+.customer-app .banner-carousel .hero-img .banner-light-edge::after{background:linear-gradient(105deg,transparent 55%,#8da9ce22)}
+.customer-app .banner-carousel .hero-img .banner-light-edge .banner-photo-safe{mix-blend-mode:darken}
 .customer-app .banner-carousel .hero-img .banner-frame .photo{height:100%;width:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain;object-position:center;aspect-ratio:auto;background:none}
 @media(max-width:760px){.customer-app .banner-carousel{min-height:270px}.customer-app .banner-carousel .hero-img{flex-basis:42%;width:42%;min-height:270px}}
 @media(max-width:560px){
