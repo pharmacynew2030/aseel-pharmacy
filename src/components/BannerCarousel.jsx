@@ -7,7 +7,8 @@ import {language,tr} from '../i18n';
 function BannerFrame({slide,background=false}){
  const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
  return <div aria-hidden="true" className={'banner-frame'+(background?' banner-frame-back':'')+(ready||failed||!slide.image?' banner-frame-ready':'')}>
-  {slide.image&&!failed?<img className="photo" alt="" src={slide.image} decoding="async" onLoad={()=>setReady(true)} onError={()=>setFailed(true)}/>:<Photo asset={slide.banner.asset??null}/>}
+  {slide.image&&!failed&&<img className="banner-ambient" src={slide.image} alt="" decoding="async"/>}
+  <div className="banner-photo-safe">{slide.image&&!failed?<img className="photo" alt="" src={slide.image} decoding="async" onLoad={()=>setReady(true)} onError={()=>setFailed(true)}/>:<Photo asset={slide.banner.asset??null}/>}</div>
  </div>
 }
 

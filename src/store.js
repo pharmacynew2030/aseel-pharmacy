@@ -2,7 +2,7 @@ import {useSyncExternalStore} from 'react';
 import {collection,doc,onSnapshot,query,where,orderBy,limit,startAfter,getDocs} from 'firebase/firestore';
 import {auth,db,configured,adminMode,onIdTokenChanged,call,signOut} from './firebase';
 export const defaults={name:'صيدلية أسيل الدواء الطبية',nameEn:'ASEEL ALDAWAA MEDICAL PHARMACY',logo:'',phone:'',branch:{lat:0,lng:0},deliveryReady:false,radiusKm:5,deliveryFee:0,freeThreshold:10000,vipOrders:5,payments:[{id:'cash',label:'الدفع عند الاستلام',enabled:true},{id:'card',label:'الدفع بالبطاقة البنكية عند التوصيل',enabled:true}]};
-const base=()=>({settings:{...defaults},categories:[],products:[],offers:[],banners:[],coupons:[],customers:[],orders:[],notifications:[],staff:[],ratings:[],catalogVersion:null,profileReady:false,moreOrders:false,moreNotifications:false});
+const base=()=>({settings:{...defaults},settingsReady:false,categories:[],products:[],offers:[],banners:[],coupons:[],customers:[],orders:[],notifications:[],staff:[],ratings:[],catalogVersion:null,profileReady:false,moreOrders:false,moreNotifications:false});
 let state=base(),session={configured,ready:!configured,user:null,staff:null,error:''};
 const listeners=new Set();const emit=()=>listeners.forEach(fn=>fn());const patch=x=>{state={...state,...x};emit()};const sess=x=>{session={...session,...x};emit()};
 const sub=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};
@@ -43,14 +43,14 @@ const rows=s=>s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.created||b.a
 const watch=(name,key,arr,filters=[])=>listen(query(collection(db,name),...filters),s=>patch({[key]:rows(s)}),arr);
 function publicData(){
  stop(publicStops);
- listen(doc(db,'settings','main'),s=>patch({settings:s.exists()?{...defaults,...s.data()}:defaults}),publicStops);
+ listen(doc(db,'settings','main'),s=>patch({settings:s.exists()?{...defaults,...s.data()}:defaults,settingsReady:s.exists()}),publicStops);
  watch('categories','categories',publicStops);listen(doc(db,'catalogMeta','main'),s=>patch({catalogVersion:s.exists()?s.data().version:0}),publicStops);
  watch('offers','offers',publicStops);watch('banners','banners',publicStops);
  listen(query(collection(db,'coupons'),where('phone','==','')),s=>{publicCoupons=rows(s);patch({coupons:[...publicCoupons,...personalCoupons]})},publicStops);
 }
 function staffData(staff,uid){
  stop(privateStops);stop(publicStops);const p=staff?.permissions||[];const allowed=x=>staff?.role==='owner'||p.includes(x);
- listen(doc(db,'settings','main'),s=>patch({settings:s.exists()?{...defaults,...s.data()}:defaults}),privateStops);
+ listen(doc(db,'settings','main'),s=>patch({settings:s.exists()?{...defaults,...s.data()}:defaults,settingsReady:s.exists()}),privateStops);
  for(const name of ['categories','offers','banners'])watch(name,name,privateStops);
  listen(doc(db,'catalogMeta','main'),s=>patch({catalogVersion:s.exists()?s.data().version:0}),privateStops);
  if(allowed('coupons'))watch('coupons','coupons',privateStops);else listen(query(collection(db,'coupons'),where('phone','==','')),s=>patch({coupons:rows(s)}),privateStops);
@@ -81,7 +81,7 @@ export async function update(fn){
   for(const [id,row] of after)if(JSON.stringify(before.get(id))!==JSON.stringify(row))changes.push({collection:k,id,value:row});
   for(const id of before.keys())if(!after.has(id))changes.push({collection:k,id,value:null});
  }
- if(JSON.stringify(old.settings)!==JSON.stringify(next.settings))changes.push({collection:'settings',id:'main',value:next.settings});
+ if(JSON.stringify(old.settings)!==JSON.stringify(next.settings)){if(!old.settingsReady)throw Error('جارٍ التحميل...');changes.push({collection:'settings',id:'main',value:next.settings});}
  if(changes.length)await call('catalogChanges',{changes});
  return next;
 }
