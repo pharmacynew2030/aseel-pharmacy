@@ -52,3 +52,4 @@
 .customer-app .order-filter{max-width:230px}
 .customer-app .store-header .nav-main{min-width:52px}
 .customer-app .store-main .empty{background:white;border:1px solid #c7d6ec;border-radius:12px;padding:26px}
+.gallery-thumbs{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.gallery-thumbs button{padding:3px;border:2px solid #c6d3e0;border-radius:10px}.gallery-thumbs button.selected{border-color:#f6c100}.gallery-thumbs .photo{width:64px;height:64px;object-fit:contain}

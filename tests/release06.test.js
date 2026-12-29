@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createService} from '../functions/service.js';
+import {demoProducts,testAddress} from '../functions/demo-mode.js';
+const copy=x=>structuredClone(x);
+function memoryDb(){
+ const docs=new Map();let auto=0;
+ const snap=ref=>({ref,id:ref.id,exists:docs.has(ref.path),data:()=>copy(docs.get(ref.path))});
+ const ref=path=>({id:path.split('/').at(-1),path,get:async()=>snap(ref(path))});
+ function query(name,filters=[],max=Infinity){return {name,filters,max,doc:(id='auto-'+(++auto))=>ref(name+'/'+id),where:(k,op,v)=>query(name,[...filters,[k,op,v]],max),limit:n=>query(name,filters,n),get:async()=>select(query(name,filters,max))}}
+ function select(q){const ds=[...docs.entries()].filter(([k,v])=>k.startsWith(q.name+'/')&&q.filters.every(([f,op,w])=>op==='=='?v[f]===w:false)).slice(0,q.max).map(([k])=>snap(ref(k)));return {docs:ds,size:ds.length,empty:!ds.length}}
+ const merge=(old,patch)=>Object.fromEntries([...Object.entries(old||{}),...Object.entries(patch).map(([k,v])=>[k,v&&typeof v==='object'&&'$inc' in v?(old?.[k]||0)+v.$inc:copy(v)])]);
+ return {docs,collection:query,runTransaction:async fn=>{
+  const writes=[];const t={get:async r=>r.path?snap(r):select(r),getAll:async(...rs)=>rs.map(snap),create:(r,v)=>writes.push(()=>{assert(!docs.has(r.path));docs.set(r.path,copy(v))}),set:(r,v,opt)=>writes.push(()=>docs.set(r.path,merge(opt?.merge?docs.get(r.path):{},v))),update:(r,v)=>writes.push(()=>{assert(docs.has(r.path));docs.set(r.path,merge(docs.get(r.path),v))}),delete:r=>writes.push(()=>docs.delete(r.path))};
+  const out=await fn(t);writes.forEach(fn=>fn());return out;
+ }};
+}
+class HttpsError extends Error{constructor(code,message){super(message);this.code=code}}
+test('Three demo orders: delivered and reviewed, revision approved, cancelled; test mode remains isolated',async()=>{
+ const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true});
+ db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
+ db.docs.set('staff/readonly',{role:'employee',active:true,permissions:['products','orders'],actions:[]});
+ const owner=(action,p={})=>svc.api({auth:{uid:'owner'},data:{action,...p}});
+ const readonly=(action,p={})=>svc.api({auth:{uid:'readonly'},data:{action,...p}});
+ const client=(action,p={})=>svc.api({auth:{uid:'customer',token:{email:'test@example.invalid',firebase:{sign_in_provider:'password'}}},data:{action,...p}});
+ await owner('setDemoMode',{enabled:true});
+ assert.equal([...db.docs].filter(([k,v])=>k.startsWith('products/')&&v.visible&&v.demo).length,6);
+ assert.equal(db.docs.get('settings/main').deliveryReady,false);
+ await client('profile',{name:'Test customer',phone:'+966500000001'});
+ const submit=(requestId,cart)=>client('submit',{requestId,cart,addressId:testAddress.id,payment:'cash'});
+ const cart=[{id:demoProducts[0].id,qty:1},{id:demoProducts[1].id,qty:1}];
+ const first=await submit('1',cart);
+ assert.equal(db.docs.get('orders/'+first.id).bill.coupon.id,'aseel-test-coupon');
+ assert.equal(db.docs.get('coupons/aseel-test-coupon').usedCount,1);
+ assert.equal((await submit('1',cart)).id,first.id);
+ assert.equal(db.docs.get('coupons/aseel-test-coupon').usedCount,1);
+ await assert.rejects(readonly('transition',{orderId:first.id,next:'accepted'}),/صلاحية/);
+ for(const next of ['accepted','delivery','delivered'])await owner('transition',{orderId:first.id,next});
+ await client('review',{orderId:first.id,service:5,items:cart.map(x=>({id:x.id,stars:5,comment:''})),comment:''});
+ assert.equal(db.docs.get('orders/'+first.id).status,'delivered');
+ assert.equal([...db.docs.keys()].filter(k=>k.startsWith('ratings/')).length,0);
+ const second=await submit('2',cart);
+ await owner('amend',{orderId:second.id,cart:[cart[0]],note:'test'});
+ assert.equal(db.docs.get('orders/'+second.id).status,'amend');
+ assert.equal(db.docs.get('orders/'+second.id).revision.bill.coupon.id,'aseel-test-coupon');
+ await client('respond',{orderId:second.id,accept:true});
+ assert.equal(db.docs.get('orders/'+second.id).status,'approved');
+ const third=await submit('3',cart);
+ await owner('transition',{orderId:third.id,next:'cancelled',reason:'test'});
+ assert.equal(db.docs.get('orders/'+third.id).status,'cancelled');
+ assert.equal(db.docs.get('coupons/aseel-test-coupon').usedCount,3);
+ assert([...db.docs].filter(([k])=>k.startsWith('orders/')).every(([,v])=>v.demo));
+ await owner('setDemoMode',{enabled:false});
+ assert.equal([...db.docs].filter(([k,v])=>k.startsWith('products/')&&v.visible).length,0);
+ await assert.rejects(submit('4',cart));
+});
+test('Coupon global and per-customer usage limits are enforced by order calculation and amendments',async()=>{
+ const {calculate,amendOrder,createOrder}=await import('../functions/domain.js');
+ const customer={id:'c',name:'Test',phone:'+966500000001',couponUses:{c:1}};
+ const products=[{id:'p',name:'P',price:1000,visible:true,category:'cat'}];
+ const settings={branch:{lat:1,lng:1},radiusKm:2,deliveryReady:true,deliveryFee:0,freeThreshold:0,payments:[{id:'cash',enabled:true}]};
+ const coupon={id:'c',name:'C',type:'percent',value:10,min:0,phone:'',enabled:true,maxUses:2,usedCount:2,maxPerCustomer:1};
+ const data={products,categories:[],coupons:[coupon],offers:[],orders:[],settings};
+ const cart=[{id:'p',qty:1}];
+ assert.equal(calculate(cart,data,customer).coupon,null);
+ assert.equal(calculate(cart,data,customer,null,Date.now(),'c').coupon?.id,'c');
+ assert.equal(calculate(cart,{...data,coupons:[{...coupon,usedCount:0}]},customer).coupon,null);
+ assert.equal(calculate(cart,{...data,coupons:[{...coupon,usedCount:0}]},{...customer,couponUses:{}}).coupon?.id,'c');
+});

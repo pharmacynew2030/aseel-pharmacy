@@ -29,7 +29,7 @@ test('Worker rejects unauthenticated and foreign origin and verifies upload perm
  const env={ALLOWED_ORIGINS:'https://pharmacynew2030.github.io',CLOUDINARY_CLOUD_NAME:'mock',CLOUDINARY_API_KEY:'mock-key',CLOUDINARY_API_SECRET:'mock-secret'};
  let staff=false,uploaded=0;
  const mock=async(url,opts)=>{
-  if(url.includes('batchGet')){const name=JSON.parse(opts.body).documents[0];return Response.json([staff?{found:{name,fields:{active:{booleanValue:true},role:{stringValue:'employee'},permissions:{arrayValue:{values:[{stringValue:'products'}]}}}}}:{missing:name}])}
+  if(url.includes('batchGet')){const name=JSON.parse(opts.body).documents[0];return Response.json([staff?{found:{name,fields:{active:{booleanValue:true},role:{stringValue:'employee'},permissions:{arrayValue:{values:[{stringValue:'products'}]}},actions:{arrayValue:{values:[{stringValue:'products:create'}]}}}}}:{missing:name}])}
   assert(url.includes('api.cloudinary.com/v1_1/mock/image/upload'));uploaded++;
   const params=['overwrite','public_id','timestamp'].map(k=>k+'='+opts.body.get(k)).join('&')+'mock-secret';
   assert.equal(opts.body.get('signature'),Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(params))).toString('hex'));

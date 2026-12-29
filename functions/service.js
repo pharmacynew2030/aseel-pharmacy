@@ -1,3 +1,4 @@
+import {demoSettings,demoProducts,testAddress,testCategory} from './demo-mode.js';
 import {normalizeBarcode,validateIntake} from './product-intake.js';
 import {createOrder,amendOrder,adminTransition,respond,expire,reviewOrder,STATUS,REASON,OUTSIDE,inRange,validQuantity,descendantIds} from './domain.js';
 import {normalizePhone,searchKeys} from './catalog-keys.js';
@@ -16,7 +17,9 @@ const bool=x=>typeof x==='boolean';
 const coll=(n)=>db.collection(n),doc=(n,id)=>coll(n).doc(id);
 const userOf=req=>{demand(req.auth?.uid,'سجّل الدخول أولاً','unauthenticated');return req.auth.uid};
 const readStaff=async uid=>{const s=await doc('staff',uid).get();return s.exists&&s.data().active?s.data():null};
-const can=(staff,p)=>staff?.active&&(staff.role==='owner'||staff.permissions?.includes(p));
+const can=(staff,p)=>staff?.active&&(staff.role==='owner'||(!['settings','users'].includes(p)&&staff.permissions?.includes(p)));
+const canAct=(staff,p,a)=>can(staff,p)&&(staff.role==='owner'||staff.actions?.includes(p+':'+a));
+const actionMap={products:['create','edit','delete'],categories:['create','edit','delete'],offers:['create','edit','delete'],coupons:['create','edit','delete'],orders:['accept','amend','dispatch','deliver','cancel'],notifications:['read'],customers:['whatsapp'],reports:['export']};
 const requireStaff=async(uid,p)=>{const s=await readStaff(uid);demand(can(s,p),'لا تملك صلاحية هذه العملية','permission-denied');return s};
 const getAll=(t,refs)=>refs.length?t.getAll(...refs):Promise.resolve([]);
 const clean=o=>JSON.parse(JSON.stringify(o));
@@ -36,23 +39,24 @@ function discountFields(x){
  const arr=v=>v===undefined||Array.isArray(v)&&v.length<=500&&v.every(safeId);
  demand(arr(x.categories)&&arr(x.products),'راجع الأصناف والأقسام المختارة');
  const dates=[x.start,x.end];demand(dates.every(v=>!v||typeof v==='string'&&Number.isFinite(Date.parse(v)))&&(!x.start||!x.end||Date.parse(x.start)<=Date.parse(x.end)),'تاريخ العرض غير صحيح');
- return {name:x.name,type:x.type,value:x.value,enabled:x.enabled,categories:[...new Set(x.categories||[])],products:[...new Set(x.products||[])],start:x.start||'',end:x.end||''};
+ return {name:x.name,nameEn:txt(x.nameEn||'',120)?x.nameEn||'':'',type:x.type,value:x.value,enabled:x.enabled,categories:[...new Set(x.categories||[])],products:[...new Set(x.products||[])],start:x.start||'',end:x.end||''};
 }
 function catalogValue(c,x,id){
  if(c==='settings')return merchantSettings(x);
  if(c==='products'){
   const barcode=normalizeBarcode(x.barcode);
   demand(txt(x.name,200)&&txt(x.en,200)&&integer(x.price,x.visible?1:0)&&(safeId(x.category)||(!x.visible&&x.category===''))&&bool(x.visible)&&image(x.image)&&txt(x.description||'')&&txt(x.brand||'',100)&&(!x.barcode||barcode),'راجع بيانات المنتج');
+  demand(Array.isArray(x.images||[])&&(x.images||[]).length<=5&&(x.images||[]).every(i=>i&&image(i))&&txt(x.descriptionEn||''),'راجع الصور والوصف');
   demand(!validateIntake({...x,barcode}),validateIntake({...x,barcode})||'راجع بيانات المنتج');
-  return {id,name:x.name.trim(),en:x.en.trim(),price:x.price,category:x.category,visible:x.visible,image:x.image||'',description:x.description||'',brand:x.brand||'',barcode,asset:null,searchKeys:searchKeys(x)};
+  return {id,name:x.name.trim(),en:x.en.trim(),price:x.price,category:x.category,visible:x.visible,image:x.image||'',images:[...new Set(x.images||[])],description:x.description||'',descriptionEn:x.descriptionEn||'',brand:x.brand||'',barcode,asset:null,searchKeys:searchKeys(x)};
  }
  if(c==='categories'){
   demand(str(x.name,100)&&str(x.en,100)&&(x.parent===null||safeId(x.parent))&&x.parent!==id&&image(x.image),'راجع بيانات القسم');
   return {id,name:x.name,en:x.en,parent:x.parent,image:x.parent? '':x.image||'',sort:integer(x.sort)?x.sort:0,asset:null};
  }
  if(c==='offers')return {id,...discountFields(x)};
- if(c==='coupons'){demand(integer(x.min)&&(!x.phone||phone(x.phone)),'راجع الحد الأدنى أو رقم العميل');return {id,...discountFields(x),min:x.min,phone:x.phone||'',customerId:''}}
- if(c==='banners'){demand(str(x.title,150)&&txt(x.subtitle||'',250)&&safeId(x.offerId)&&bool(x.enabled)&&image(x.image),'راجع بيانات البانر');return {id,title:x.title,subtitle:x.subtitle||'',offerId:x.offerId,enabled:x.enabled,image:x.image||'',asset:null}}
+ if(c==='coupons'){demand(integer(x.min)&&integer(x.maxUses??0,0,1000000)&&integer(x.maxPerCustomer??0,0,1000000)&&(!x.phone||phone(x.phone)),'راجع الحد الأدنى أو رقم العميل');return {id,...discountFields(x),min:x.min,maxUses:x.maxUses??0,maxPerCustomer:x.maxPerCustomer??0,phone:x.phone||'',customerId:''}}
+ if(c==='banners'){demand(str(x.title,150)&&txt(x.subtitle||'',250)&&safeId(x.offerId)&&bool(x.enabled)&&image(x.image),'راجع بيانات البانر');return {id,title:x.title,subtitle:x.subtitle||'',titleEn:txt(x.titleEn||'',150)?x.titleEn||'':'',subtitleEn:txt(x.subtitleEn||'',250)?x.subtitleEn||'':'',offerId:x.offerId,enabled:x.enabled,image:x.image||'',asset:null}}
  fail('قسم غير متاح');
 }
 const mapPerm={settings:'settings',products:'products',categories:'categories',offers:'offers',banners:'offers',coupons:'coupons'};
@@ -61,6 +65,14 @@ async function catalogChanges(uid,changes){
  const staff=await readStaff(uid),keys=new Set();
  const ops=changes.map(x=>{demand(mapPerm[x.collection]&&safeId(x.id)&&can(staff,mapPerm[x.collection]),'لا تملك صلاحية التعديل','permission-denied');demand(!keys.has(x.collection+'/'+x.id),'تغييرات مكررة');keys.add(x.collection+'/'+x.id);if(x.collection==='settings')demand(x.id==='main'&&x.value,'لا يمكن حذف الإعدادات');return {...x,value:x.value===null?null:catalogValue(x.collection,x.value,x.id)}});
  await db.runTransaction(async t=>{
+  const previous=await getAll(t,ops.map(x=>doc(x.collection,x.id)));
+  for(const [i,x] of ops.entries()){
+   const old=previous[i],prior=old.data();
+   demand(canAct(staff,mapPerm[x.collection],x.value===null?'delete':old.exists?'edit':'create'),'لا تملك صلاحية هذه العملية','permission-denied');
+   demand(!prior?.demo&& !x.id.startsWith('aseel-test-'),'تتم إدارة بيانات الاختبار من وضع الاختبار');
+   if(x.collection==='coupons'&&x.value)x.value.usedCount=prior?.usedCount||0;
+   if(x.collection==='settings'&&x.value)x.value.demoMode=prior?.demoMode===true;
+  }
   const changed=ops.map(o=>o.collection),needsCats=changed.some(x=>x==='products'||x==='categories'),needsBanners=changed.some(x=>x==='offers'||x==='banners');
   const empty={docs:[]};
   const [cats,offers,banners]=await Promise.all([needsCats?t.get(coll('categories')):empty,needsBanners?t.get(coll('offers')):empty,needsBanners?t.get(coll('banners')):empty]);
@@ -99,12 +111,13 @@ async function catalogChanges(uid,changes){
 }
 async function catalog(t,customerId,cart){
  const [s,p,c,o,cp,pvt]=await Promise.all([t.get(doc('settings','main')),getAll(t,cart.map(x=>doc('products',x.id))),t.get(coll('categories')),t.get(coll('offers')),t.get(coll('coupons').where('phone','==','')),customerId?t.get(coll('coupons').where('customerId','==',customerId)):Promise.resolve(null)]);
- demand(s.exists&&s.data().deliveryReady,'نطاق التوصيل غير مضبوط بعد','failed-precondition');
- return {settings:s.data(),products:p.filter(x=>x.exists).map(x=>({id:x.id,...x.data()})),categories:snapRows(c),offers:snapRows(o),coupons:[...snapRows(cp),...(pvt?snapRows(pvt):[])],orders:[]};
+ demand(s.exists&&(s.data().deliveryReady||s.data().demoMode),'نطاق التوصيل غير مضبوط بعد','failed-precondition');
+ const settings=demoSettings(s.data()),demo=settings.demoMode===true;
+ return {settings,products:p.filter(x=>x.exists&&!!x.data().demo===demo).map(x=>({id:x.id,...x.data()})),categories:snapRows(c),offers:demo?[]:snapRows(o).filter(x=>!x.demo),coupons:[...snapRows(cp),...(pvt?snapRows(pvt):[])].filter(x=>!!x.demo===demo),orders:[]};
 }
-const brief=b=>{const {visibleCoupons,applicable,...rest}=b;return {...rest,coupon:rest.coupon?{id:rest.coupon.id,name:rest.coupon.name,amount:rest.coupon.amount}:null}};
+const brief=b=>{const {visibleCoupons,applicable,...rest}=b;return {...rest,coupon:rest.coupon?{id:rest.coupon.id,name:rest.coupon.name,nameEn:rest.coupon.nameEn||'',amount:rest.coupon.amount}:null}};
 function trimOrder(o){return clean({...o,bill:brief(o.bill),original:o.original?{...o.original,bill:brief(o.original.bill)}:null,revision:o.revision?{...o.revision,bill:brief(o.revision.bill)}:null})}
-function notice(t,o,recipient,title,body='#'+o.number){const r=coll('notifications').doc();t.create(r,{id:r.id,recipient,orderId:o.id,title,body,at:Date.now(),read:false})}
+function notice(t,o,recipient,title,body='#'+o.number){const r=coll('notifications').doc();t.create(r,{id:r.id,recipient,orderId:o.id,title,body,demo:!!o.demo,at:Date.now(),read:false})}
 function validateCart(cart){demand(Array.isArray(cart)&&cart.length>0&&cart.length<=100&&new Set(cart.map(x=>x.id)).size===cart.length&&cart.every(x=>safeId(x.id)&&validQuantity(x.qty)),'راجع الأصناف والكميات')}
 async function submit(req,uid,p){
  validateCart(p.cart);demand(safeId(p.requestId)&&safeId(p.addressId)&&safeId(p.payment),'بيانات الطلب ناقصة');demand(!p.selected||safeId(p.selected),'كوبون غير صالح');
@@ -114,14 +127,15 @@ async function submit(req,uid,p){
   const [prior,profile,seq]=await getAll(t,[ref,doc('customers',uid),counter]);
   if(prior.exists)return {id:prior.id,number:prior.data().number};
   demand(profile.exists&&phone(profile.data().phone)&&str(profile.data().name,100)&&profile.data().email===req.auth.token.email,'أكمل بيانات الحساب أولاً');
-  const customer={id:uid,...profile.data()},address=customer.addresses?.find(a=>a.id===p.addressId);demand(address,'اختر موقع التوصيل المحفوظ');
-  const data=await catalog(t,uid,p.cart),o=trimOrder({...createOrder({cart:p.cart,user:customer,address,payment:p.payment,data,selected:p.selected,now:Date.now()}),id:ref.id,number:String((seq.data()?.next||100001))});
+  const customer={id:uid,...profile.data()},data=await catalog(t,uid,p.cart),demo=data.settings.demoMode===true,address=demo&&p.addressId===testAddress.id?testAddress:!demo?customer.addresses?.find(a=>a.id===p.addressId):null;demand(address,'اختر موقع التوصيل المحفوظ');
+  const o=trimOrder({...createOrder({cart:p.cart,user:customer,address,payment:p.payment,data,selected:p.selected,now:Date.now()}),id:ref.id,demo,number:String((seq.data()?.next||100001))});
+  if(o.bill.coupon){const cid=o.bill.coupon.id;const uses={...(customer.couponUses||{}),[cid]:(customer.couponUses?.[cid]||0)+1};t.update(doc('customers',uid),{couponUses:uses});t.update(doc('coupons',cid),{usedCount:(data.coupons.find(c=>c.id===cid)?.usedCount||0)+1});}
   t.set(counter,{next:Number(o.number)+1});t.create(ref,o);notice(t,o,'admin','طلب جديد بانتظار المراجعة');notice(t,o,uid,'طلبك تحت المراجعة');return {id:ref.id,number:o.number};
  });
 }
 async function mutateOrder(uid,p,type){
  demand(safeId(p.orderId),'الطلب غير موجود');
- if(['amend','transition'].includes(type))await requireStaff(uid,'orders');
+ if(['amend','transition'].includes(type)){const staff=await requireStaff(uid,'orders');demand(canAct(staff,'orders',type==='amend'?'amend':({accepted:'accept',delivery:'dispatch',delivered:'deliver',cancelled:'cancel'})[p.next]),'لا تملك صلاحية هذه العملية','permission-denied')}
  if(type==='amend'){validateCart(p.cart);demand(txt(p.note||''),'الملاحظة طويلة')}
  if(type==='transition')demand(txt(p.reason||'')&&['accepted','delivery','delivered','cancelled'].includes(p.next),'الحالة غير صالحة');
  if(type==='respond')demand(bool(p.accept),'الرد غير صالح');
@@ -130,7 +144,7 @@ async function mutateOrder(uid,p,type){
   const ref=doc('orders',p.orderId),s=await t.get(ref);demand(s.exists,'الطلب غير موجود','not-found');const o=s.data();
   if(['respond','review'].includes(type))demand(o.userId===uid,'غير مصرح','permission-denied');
   let n;
-  if(type==='amend'){const d=await catalog(t,o.userId,p.cart);n=amendOrder(o,p.cart,d,p.note||'',Date.now());}
+  if(type==='amend'){const d=await catalog(t,o.userId,p.cart);demand(!!o.demo===!!d.settings.demoMode,'لا يمكن تعديل طلب من وضع تشغيل مختلف');n=amendOrder(o,p.cart,d,p.note||'',Date.now());}
   if(type==='transition')n=expire(o,Date.now())!==o?expire(o,Date.now()):adminTransition(o,p.next,p.reason||'',Date.now());
   if(type==='respond')n=respond(o,p.accept,Date.now());
   if(type==='review')n=reviewOrder(o,p.service,p.items.map(i=>({id:i.id,stars:i.stars,comment:i.comment||''})),p.comment||'',Date.now());
@@ -139,7 +153,7 @@ async function mutateOrder(uid,p,type){
   if(type==='amend')notice(t,n,o.userId,REASON,n.revision.note||'#'+o.number);
   if(type==='transition')notice(t,n,o.userId,STATUS[n.status],n.cancelReason||'#'+n.number);
   if(type==='respond'){notice(t,n,'admin',n.status==='approved'?'وافق العميل على تعديل الطلب':'تم إلغاء الطلب',n.cancelReason||'#'+n.number);if(n.status==='cancelled')notice(t,n,uid,STATUS.cancelled,n.cancelReason)}
-  if(type==='review'){notice(t,n,'admin','تقييم جديد لطلب تم تسليمه');for(const item of n.review.items){const r=coll('ratings').doc();t.create(r,{id:r.id,productId:item.id,stars:item.stars,comment:item.comment,at:n.review.at});if(ratedProducts.find(p=>p.id===item.id)?.exists)t.update(doc('products',item.id),{ratingCount:increment(1),ratingSum:increment(item.stars)})}}
+  if(type==='review'){notice(t,n,'admin','تقييم جديد لطلب تم تسليمه');if(!n.demo)for(const item of n.review.items){const r=coll('ratings').doc();t.create(r,{id:r.id,productId:item.id,stars:item.stars,comment:item.comment,at:n.review.at});if(ratedProducts.find(p=>p.id===item.id)?.exists)t.update(doc('products',item.id),{ratingCount:increment(1),ratingSum:increment(item.stars)})}}
   return {status:n.status};
  });
 }
@@ -152,7 +166,7 @@ async function profile(req,uid,p){
   demand(!staff.exists,'حساب الإدارة منفصل عن حساب العميل','permission-denied');
   demand(!s.exists||s.data().phone===number,'رقم الجوال مرتبط بالحساب. تواصل مع الصيدلية لتغييره');
   demand(!claimed.exists||claimed.data().uid===uid,'رقم الجوال مرتبط بحساب آخر. تواصل مع الصيدلية لاستعادة الحساب','already-exists');
-  t.set(owner,{uid});t.set(r,{name:p.name.trim(),phone:number,email:req.auth.token.email,addresses:s.data()?.addresses||[],whatsappOptIn:p.whatsappOptIn===true,updated:Date.now()});
+  t.set(owner,{uid});t.set(r,{name:p.name.trim(),phone:number,email:req.auth.token.email,addresses:s.data()?.addresses||[],couponUses:s.data()?.couponUses||{},whatsappOptIn:p.whatsappOptIn===true,updated:Date.now()});
  });return {ok:true};
 }
 async function addresses(req,uid,p){
@@ -166,11 +180,11 @@ async function addresses(req,uid,p){
 }
 async function markRead(uid,ids){
  demand(Array.isArray(ids)&&ids.length<=100&&ids.every(safeId),'راجع الإشعارات');
- const staff=await readStaff(uid);await db.runTransaction(async t=>{const rs=await getAll(t,[...new Set(ids)].map(i=>doc('notifications',i)));for(const s of rs){demand(s.exists&&(s.data().recipient===uid||s.data().recipient==='admin'&&can(staff,'notifications')),'غير مسموح','permission-denied');t.update(s.ref,{read:true})}});return {ok:true};
+ const staff=await readStaff(uid);await db.runTransaction(async t=>{const rs=await getAll(t,[...new Set(ids)].map(i=>doc('notifications',i)));for(const s of rs){demand(s.exists&&(s.data().recipient===uid||s.data().recipient==='admin'&&canAct(staff,'notifications','read')),'غير مسموح','permission-denied');t.update(s.ref,{read:true})}});return {ok:true};
 }
 function staffFields(p){
- demand(str(p.name,100)&&typeof p.username==='string'&&/^[a-z0-9][a-z0-9._-]{2,39}$/.test(p.username)&&Array.isArray(p.permissions)&&p.permissions.every(x=>perms.includes(x)&&x!=='users'),'راجع اسم المستخدم والصلاحيات');
- return {name:p.name,username:p.username,role:'employee',permissions:[...new Set(p.permissions)],active:p.active!==false};
+ demand(str(p.name,100)&&typeof p.username==='string'&&/^[a-z0-9][a-z0-9._-]{2,39}$/.test(p.username)&&Array.isArray(p.permissions)&&p.permissions.every(x=>perms.includes(x)&&!['settings','users'].includes(x))&&Array.isArray(p.actions||[])&&(p.actions||[]).every(x=>{const [m,a]=x.split(':');return p.permissions.includes(m)&&actionMap[m]?.includes(a)}),'راجع اسم المستخدم والصلاحيات');
+ return {name:p.name,username:p.username,role:'employee',permissions:[...new Set(p.permissions)],actions:[...new Set(p.actions||[])],active:p.active!==false};
 }
 async function manageStaff(uid,p,type){
  const s=await requireStaff(uid,'users');demand(s.role==='owner','إدارة الحسابات للمالك فقط','permission-denied');
@@ -193,10 +207,23 @@ async function expireOne(uid,orderId){
   const n=expire(o,Date.now());if(n!==o){t.set(ref,n);notice(t,n,n.userId,STATUS.cancelled,n.cancelReason);notice(t,n,'admin','انتهت مهلة الموافقة',n.cancelReason)}return {status:n.status};
  });
 }
+async function setDemoMode(uid,enabled){
+ const staff=await requireStaff(uid,'settings');demand(staff.role==='owner'&&bool(enabled),'إدارة الاختبار للمالك فقط','permission-denied');
+ await db.runTransaction(async t=>{
+  const ref=doc('settings','main'),s=await t.get(ref);
+  const couponRef=doc('coupons','aseel-test-coupon'),couponOld=await t.get(couponRef);
+  if(s.exists)t.update(ref,{demoMode:enabled});else t.create(ref,{...merchantSettings({name:'صيدلية أسيل الدواء الطبية',nameEn:'ASEEL ALDAWAA MEDICAL PHARMACY',logo:'',phone:'',branch:{lat:0,lng:0},deliveryReady:false,radiusKm:5,deliveryFee:0,freeThreshold:10000,payments:[{id:'cash',label:'الدفع عند الاستلام',enabled:true},{id:'card',label:'الدفع بالبطاقة البنكية عند التوصيل',enabled:true}]}),demoMode:enabled});
+  t.set(doc('categories',testCategory),{id:testCategory,name:'منتجات اختبار',en:'Demo products',parent:null,image:'',demo:true});
+  for(const p of demoProducts)t.set(doc('products',p.id),{...p,visible:enabled,searchKeys:searchKeys(p)},{merge:true});
+  t.set(couponRef,{id:'aseel-test-coupon',name:'كوبون تجريبي 10%',nameEn:'Demo 10% coupon',demo:true,type:'percent',value:10,min:0,phone:'',customerId:'',enabled,maxUses:0,maxPerCustomer:0,usedCount:couponOld.data()?.usedCount||0,products:demoProducts.map(p=>p.id),categories:[],start:'',end:''});
+  t.set(doc('catalogMeta','main'),{version:increment(1)},{merge:true});
+ });return {ok:true,enabled};
+}
 async function api(req){
  try{
   const uid=userOf(req),p=req.data||{};
   switch(p.action){
+   case 'setDemoMode':return await setDemoMode(uid,p.enabled);
    case 'profile':return await profile(req,uid,p);
    case 'addresses':return await addresses(req,uid,p);
    case 'submit':return await submit(req,uid,p);
@@ -219,6 +246,6 @@ async function expireOrders(){
     return {scanned:s.size};
   });
 }
-async function authorizeUpload(uid){const s=await readStaff(uid);demand(['products','categories','offers','settings'].some(p=>can(s,p)),'لا تملك صلاحية رفع الصور','permission-denied')}
+async function authorizeUpload(uid){const s=await readStaff(uid);demand(['products','categories','offers','settings'].some(p=>canAct(s,p,'create')||canAct(s,p,'edit')),'لا تملك صلاحية رفع الصور','permission-denied')}
 return {api,expireOrders,authorizeUpload};
 }

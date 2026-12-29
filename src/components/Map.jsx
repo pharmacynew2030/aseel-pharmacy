@@ -1,3 +1,4 @@
+import {tr,useLanguage,language,setLanguage,locale,nameOf} from '../i18n';
 import React,{useEffect,useRef,useState} from 'react';
 import {deliveryCircle} from '../mapGeometry';
 
@@ -81,8 +82,8 @@ export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false
   }
  },[point.lat,point.lng,branch?.lat,branch?.lng,radius,fitRange]);
  return <><div className="delivery-map-shell">
-  <div ref={el} dir="ltr" className="google-map" aria-label="خريطة تحديد الموقع" style={{height:330,borderRadius:12,background:'#f2f4f7'}}/>
-  {status==='loading'&&<div className="map-loading" role="status">جاري تحميل الخريطة…</div>}
-  {status==='error'&&<div className="map-loading" role="alert"><p>تعذر تحميل الخريطة، تحقق من الاتصال بالإنترنت وحاول مرة أخرى.</p><button type="button" className="btn secondary" onClick={()=>retry(i=>i+1)}>إعادة المحاولة</button></div>}
- </div>{status==='ready'&&<p className="map-hint">اضغط على الخريطة أو اسحب الدبوس لتحديد الموقع بدقة.</p>}</>;
+  <div ref={el} dir="ltr" className="google-map" aria-label={tr("خريطة تحديد الموقع")} style={{height:330,borderRadius:12,background:'#f2f4f7'}}/>
+  {tr(status==='loading'&&<div className="map-loading" role="status">{tr("جاري تحميل الخريطة…")}</div>)}
+  {tr(status==='error'&&<div className="map-loading" role="alert"><p>{tr("تعذر تحميل الخريطة، تحقق من الاتصال بالإنترنت وحاول مرة أخرى.")}</p><button type="button" className="btn secondary" onClick={()=>retry(i=>i+1)}>{tr("إعادة المحاولة")}</button></div>)}
+ </div>{tr(status==='ready'&&<p className="map-hint">{tr("اضغط على الخريطة أو اسحب الدبوس لتحديد الموقع بدقة.")}</p>)}</>;
 }

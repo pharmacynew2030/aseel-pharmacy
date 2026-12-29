@@ -3,7 +3,7 @@ export const REASON='تم تعديل الطلب من قبل الصيدلية ل�
 export const OUTSIDE='هذا الموقع خارج نطاق توصيل الصيدلية';
 export const TIMEOUT='تم إلغاء الطلب لتجاوز الوقت المسموح به للموافقة على التعديلات';
 export const id=()=>globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2)+Date.now();
-export const money=n=>new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',maximumFractionDigits:2}).format(n/100);
+export const money=n=>new Intl.NumberFormat(globalThis.document?.documentElement.lang==='en'?'en-SA':'ar-SA',{style:'currency',currency:'SAR',maximumFractionDigits:2}).format(n/100);
 export const validQuantity=q=>Number.isInteger(q)&&q>0&&q<=999;
 export function distanceKm(a,b){const r=x=>Math.PI*x/180;const dlat=r(b.lat-a.lat),dlon=r(b.lng-a.lng);const s=Math.sin(dlat/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dlon/2)**2;return 6371*2*Math.atan2(Math.sqrt(Math.min(s,1)),Math.sqrt(Math.max(0,1-s)));}
 export function inRange(address,settings){return settings.deliveryReady!==false&&!!address&&Number.isFinite(address.lat)&&Number.isFinite(address.lng)&&Math.abs(address.lat)<=90&&Math.abs(address.lng)<=180&&distanceKm(settings.branch,address)<=settings.radiusKm;}
@@ -12,11 +12,11 @@ export function descendantIds(categories,root){let seen=new Set();function visit
 export function active(rule,now=Date.now()){return rule.enabled!==false&&(!rule.start||Date.parse(rule.start)<=now)&&(!rule.end||now<=Date.parse(rule.end));}
 export function matches(rule,p,categories){return ((!rule.products?.length&&!rule.categories?.length)||rule.products?.includes(p.id)||rule.categories?.some(c=>descendantIds(categories,c).has(p.category))); }
 export function discount(rule,base){return Math.min(base,Math.max(0,rule.type==='fixed'?Math.round(rule.value):Math.round(base*rule.value/100)));}
-export function calculate(cart,data,user=null,selected=null,now=Date.now()){
- const lines=cart.flatMap(row=>{const p=data.products.find(x=>x.id===row.id&&x.visible!==false);if(!p||!validQuantity(row.qty))return [];let subtotal=p.price*row.qty;let offerDiscount=Math.max(0,...data.offers.filter(o=>active(o,now)&&matches(o,p,data.categories)).map(o=>discount(o,subtotal)));return [{id:p.id,name:p.name,price:p.price,qty:row.qty,subtotal,offerDiscount,net:subtotal-offerDiscount,asset:p.asset??null,image:p.image??null}]});
+export function calculate(cart,data,user=null,selected=null,now=Date.now(),reserved=null){
+ const lines=cart.flatMap(row=>{const p=data.products.find(x=>x.id===row.id&&x.visible!==false);if(!p||!validQuantity(row.qty))return [];let subtotal=p.price*row.qty;let offerDiscount=Math.max(0,...data.offers.filter(o=>active(o,now)&&matches(o,p,data.categories)).map(o=>discount(o,subtotal)));return [{id:p.id,name:p.name,en:p.en||'',price:p.price,qty:row.qty,subtotal,offerDiscount,net:subtotal-offerDiscount,asset:p.asset??null,image:p.image??null}]});
  const subtotal=lines.reduce((a,b)=>a+b.subtotal,0),offerDiscount=lines.reduce((a,b)=>a+b.offerDiscount,0),net=subtotal-offerDiscount;
  const visibleCoupons=data.coupons.filter(c=>active(c,now)&&(!c.phone||!!user?.id&&c.customerId===user.id));
- const applicable=visibleCoupons.filter(c=>net>=c.min&&lines.some(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories))).map(c=>({...c,amount:discount(c,lines.filter(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories)).reduce((a,b)=>a+b.net,0))})).filter(c=>c.amount>0).sort((a,b)=>b.amount-a.amount||a.id.localeCompare(b.id));
+ const applicable=visibleCoupons.filter(c=>(reserved===null||c.id===reserved)&&(!c.maxUses||(c.usedCount||0)-(reserved===c.id?1:0)<c.maxUses)&&(!c.maxPerCustomer||(user?.couponUses?.[c.id]||0)-(reserved===c.id?1:0)<c.maxPerCustomer)&&net>=c.min&&lines.some(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories))).map(c=>({...c,amount:discount(c,lines.filter(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories)).reduce((a,b)=>a+b.net,0))})).filter(c=>c.amount>0).sort((a,b)=>b.amount-a.amount||a.id.localeCompare(b.id));
  const coupon=applicable.find(c=>c.id===selected)||applicable[0]||null;
  const shipping=lines.length&&net<data.settings.freeThreshold?data.settings.deliveryFee:0;
  return {lines,subtotal,offerDiscount,net,visibleCoupons,applicable,coupon,couponDiscount:coupon?.amount||0,shipping,total:net-(coupon?.amount||0)+shipping,remaining:Math.max(0,data.settings.freeThreshold-net)};
@@ -28,7 +28,7 @@ export function createOrder({cart,user,address,payment,data,selected,now=Date.no
 }
 const move=(o,status,now,extra={})=>({...o,...extra,status,history:[...o.history,{status,at:now}]});
 export function amendOrder(o,cart,data,note='',now=Date.now()){
- if(!['review','approved'].includes(o.status))throw Error('لا يمكن تعديل الطلب في هذه الحالة');const bill=calculate(cart,data,{...o.customer,id:o.userId},o.bill.coupon?.id,now);if(!bill.lines.length||bill.lines.length!==cart.length)throw Error('احذف الطلب عبر الإلغاء مع السبب عند عدم توفر كل الأصناف');
+ if(!['review','approved'].includes(o.status))throw Error('لا يمكن تعديل الطلب في هذه الحالة');const bill=calculate(cart,data,{...o.customer,id:o.userId},o.bill.coupon?.id,now,o.bill.coupon?.id||'');if(!bill.lines.length||bill.lines.length!==cart.length)throw Error('احذف الطلب عبر الإلغاء مع السبب عند عدم توفر كل الأصناف');
  return move(o,'amend',now,{original:{lines:o.lines,bill:o.bill},revision:{lines:bill.lines,bill,note,reason:REASON,expiresAt:now+300000}});
 }
 export function expire(o,now=Date.now()){return o.status==='amend'&&now>=o.revision.expiresAt?move(o,'cancelled',now,{cancelReason:TIMEOUT}):o;}
