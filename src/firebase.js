@@ -36,7 +36,22 @@ export async function loginAdmin(username,password){
   throw Error('اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب غير مفعل');
  }
 }
-export async function loginGoogle(){if(!auth)throw Error('لم يتم إعداد Firebase');return (await signInWithPopup(auth,new GoogleAuthProvider())).user}
+export async function loginGoogle(){
+ if(!auth)throw Error('لم يتم إعداد Firebase');
+ try{return (await signInWithPopup(auth,new GoogleAuthProvider())).user}
+ catch(e){
+  const messages={
+   'auth/unauthorized-domain':'تسجيل Google غير مفعّل لنطاق المتجر الحالي. يرجى التواصل مع إدارة الصيدلية.',
+   'auth/operation-not-allowed':'تسجيل Google غير مفعّل حالياً. يمكنك الدخول بالبريد الإلكتروني.',
+   'auth/popup-blocked':'تعذر فتح نافذة Google. افتح المتجر في Chrome أو اسمح بالنوافذ المنبثقة.',
+   'auth/popup-closed-by-user':'تم إغلاق نافذة Google قبل إتمام التسجيل.',
+   'auth/cancelled-popup-request':'تم إلغاء طلب تسجيل Google. حاول مرة أخرى.',
+   'auth/network-request-failed':'تعذر الاتصال بخدمة تسجيل الدخول، تحقق من الإنترنت',
+   'auth/account-exists-with-different-credential':'هذا البريد مسجل بطريقة دخول أخرى. سجّل الدخول بالطريقة الأصلية.'
+  };
+  throw Error(messages[e?.code]||'تعذر تسجيل الدخول باستخدام Google. جرّب مجدداً أو استخدم البريد الإلكتروني.');
+ }
+}
 export {normalizePhone} from './catalog-keys';
 export async function loginCustomer(email,password,register=false){
  if(!auth)throw Error('لم يتم إعداد Firebase');

@@ -41,7 +41,7 @@ export function createWorker(deps={}){
    if(origin&&!cors['Access-Control-Allow-Origin'])return reply({error:{message:'Origin not allowed'}},403);
    const path=new URL(req.url).pathname;
    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'3600'}});
-   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.0',configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&env.CLOUDINARY_API_SECRET&&env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY)});
+   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.1',configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&env.CLOUDINARY_API_SECRET&&env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY)});
    if(req.method!=='POST'||!['/api','/upload'].includes(path))return reply({error:{message:'Not found'}},404);
    try{
     const bearer=req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];if(!bearer)error('unauthenticated','سجّل الدخول أولاً');

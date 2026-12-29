@@ -693,3 +693,12 @@
 أكد الصنف الصحيح بمقارنة العبوة والباركود.	Confirm the correct item by comparing the package and barcode.
 اختر سطراً مقروءاً لاسم المسودة (اختياري)	Select a recognized line for the draft name (optional)
 بدون اقتراح	No suggestion
+تسجيل Google غير مفعّل لنطاق المتجر الحالي. يرجى التواصل مع إدارة الصيدلية.	Google sign-in is not enabled for this store domain. Please contact the pharmacy.
+تسجيل Google غير مفعّل حالياً. يمكنك الدخول بالبريد الإلكتروني.	Google sign-in is currently disabled. You can sign in using email.
+تعذر فتح نافذة Google. افتح المتجر في Chrome أو اسمح بالنوافذ المنبثقة.	Google sign-in window could not open. Use Chrome or allow pop-ups.
+تم إغلاق نافذة Google قبل إتمام التسجيل.	The Google sign-in window was closed before sign-in was completed.
+تم إلغاء طلب تسجيل Google. حاول مرة أخرى.	Google sign-in was cancelled. Please try again.
+هذا البريد مسجل بطريقة دخول أخرى. سجّل الدخول بالطريقة الأصلية.	This email uses a different sign-in method. Sign in with the original method.
+تعذر تسجيل الدخول باستخدام Google. جرّب مجدداً أو استخدم البريد الإلكتروني.	Google sign-in failed. Try again or use email.
+لا توجد بانرات مضافة. أضف بانراً واربطه بعرض نشط ليظهر في الرئيسية.	No banners yet. Add a banner and link it to an active offer to display it on the homepage.
+البانرات تظهر عند تفعيلها وربطها بعرض نشط، مع إظهار البانر في إعدادات الرئيسية.	Banners appear when enabled and linked to an active offer, with the banner section enabled in homepage settings.

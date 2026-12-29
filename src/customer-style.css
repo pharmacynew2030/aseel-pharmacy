@@ -53,3 +53,19 @@
 .customer-app .store-header .nav-main{min-width:52px}
 .customer-app .store-main .empty{background:white;border:1px solid #c7d6ec;border-radius:12px;padding:26px}
 .gallery-thumbs{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.gallery-thumbs button{padding:3px;border:2px solid #c6d3e0;border-radius:10px}.gallery-thumbs button.selected{border-color:#f6c100}.gallery-thumbs .photo{width:64px;height:64px;object-fit:contain}
+
+/* The category trigger stays at the inline start even when nav links scroll.
+   Set the drawer's physical edge explicitly on the local language container. */
+.customer-app .store-nav{display:flex;flex-direction:row;overflow:visible;}
+.customer-app .store-nav .nav-main{flex:0 0 auto;position:relative;}
+.customer-app .store-nav .nav-links{display:flex;flex-direction:row;align-items:center;flex:1;min-width:0;overflow-x:auto;gap:4px;scrollbar-width:none;}
+.customer-app .store-nav .nav-links::-webkit-scrollbar{display:none;}
+.customer-app .store-nav .nav-links>button{flex:0 0 auto;}
+.customer-app[dir="rtl"] .drawer{right:0;left:auto;direction:rtl;animation:drawer-in-rtl .2s ease-out;}
+.customer-app[dir="ltr"] .drawer{left:0;right:auto;direction:ltr;animation:drawer-in-ltr .2s ease-out;}
+@keyframes drawer-in-rtl{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes drawer-in-ltr{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.customer-app .drawer{animation:none!important}}
+.customer-app[dir="ltr"] .logo-button{border-bottom-left-radius:0;border-bottom-right-radius:32px}
+.customer-app[dir="ltr"] .hero-img{border-radius:42% 0 0 42%}
+@media(max-width:760px){.customer-app[dir="ltr"] .logo-button{border-bottom-right-radius:18px}}
