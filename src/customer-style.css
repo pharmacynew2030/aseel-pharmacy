@@ -257,3 +257,33 @@
  .customer-app{padding-bottom:56px}
  .customer-app .store-main{padding-bottom:24px}
 }
+
+/* Fixed three-cell quantity control. The minus remains visible at minimum
+   quantity, with an unmistakable disabled state rather than faded opacity. */
+.customer-app .product-card .qty{
+ display:grid;grid-template-columns:29px minmax(22px,max-content) 29px;
+ width:max-content;flex:0 0 auto;align-items:stretch;
+ border:1px solid #9cb3d5;border-radius:7px;overflow:visible;
+ background:#fff;gap:0;
+}
+.customer-app .product-card .qty button{
+ width:29px;min-width:29px;min-height:30px;height:100%;padding:0;
+ display:grid;place-items:center;flex-shrink:0;
+ color:#062454;background:#edf3fc;border-radius:0;
+}
+.customer-app .product-card .qty button:first-child{border-start-start-radius:6px;border-end-start-radius:6px}
+.customer-app .product-card .qty button:last-child{border-start-end-radius:6px;border-end-end-radius:6px}
+.customer-app .product-card .qty button:disabled{
+ opacity:1;color:#53647a;background:#e7ecf3;cursor:not-allowed;
+}
+.customer-app .product-card .qty button:not(:disabled):hover{background:#dbe8fb}
+.customer-app .product-card .qty button svg{
+ display:block;width:15px;height:15px;stroke:currentColor;stroke-width:2.6;flex-shrink:0;
+}
+.customer-app .product-card .qty b{
+ min-width:22px;padding-inline:2px;display:grid;place-items:center;
+ border-inline:1px solid #cad7ea;font-variant-numeric:tabular-nums;color:#062454;
+}
+@media(max-width:760px){
+ .customer-app .product-card .qty button{min-height:34px}
+}
