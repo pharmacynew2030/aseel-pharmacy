@@ -88,7 +88,7 @@ export async function update(fn){
 export const markRead=(ids)=>call('markRead',{ids});
 export const getLocal=(k,initial)=>{try{return JSON.parse(localStorage.getItem(k))??initial}catch{return initial}};
 export const putLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-export const logout=()=>auth?signOut(auth):Promise.resolve();
+export const logout=async()=>{if(!auth)return;try{const {disablePush}=await import('./push');await disablePush()}catch{}return signOut(auth)};
 
 if(configured)setInterval(()=>{if(!session.user)return;const due=state.orders.filter(o=>o.status==='amend'&&Date.now()>=o.revision?.expiresAt);for(const o of due.slice(0,10))if(!pendingExpiry.has(o.id)){pendingExpiry.add(o.id);call('expire',{orderId:o.id}).catch(()=>{}).finally(()=>setTimeout(()=>pendingExpiry.delete(o.id),5000))}},1000);
 const pendingExpiry=new Set();

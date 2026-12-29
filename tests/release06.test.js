@@ -17,7 +17,7 @@ function memoryDb(){
 }
 class HttpsError extends Error{constructor(code,message){super(message);this.code=code}}
 test('Three demo orders: delivered and reviewed, revision approved, cancelled; test mode remains isolated',async()=>{
- const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true});
+ const dispatched=[];const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true,onNotices:notices=>{dispatched.push(...notices);throw new Error('push unavailable')}});
  db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
  db.docs.set('staff/readonly',{role:'employee',active:true,permissions:['products','orders'],actions:[]});
  const owner=(action,p={})=>svc.api({auth:{uid:'owner'},data:{action,...p}});
@@ -32,7 +32,7 @@ test('Three demo orders: delivered and reviewed, revision approved, cancelled; t
  const first=await submit('1',cart);
  assert.equal(db.docs.get('orders/'+first.id).bill.coupon.id,'aseel-test-coupon');
  assert.equal(db.docs.get('coupons/aseel-test-coupon').usedCount,1);
- assert.equal((await submit('1',cart)).id,first.id);
+ assert.equal(dispatched.length,2);assert.equal((await submit('1',cart)).id,first.id);assert.equal(dispatched.length,2);assert.equal([...db.docs.keys()].filter(k=>k.startsWith('notifications/')).length,2);
  assert.equal(db.docs.get('coupons/aseel-test-coupon').usedCount,1);
  await assert.rejects(readonly('transition',{orderId:first.id,next:'accepted'}),/صلاحية/);
  for(const next of ['accepted','delivery','delivered'])await owner('transition',{orderId:first.id,next});

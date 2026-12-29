@@ -4,7 +4,7 @@ import {normalizeBarcode,validateIntake} from './product-intake.js';
 import {createOrder,amendOrder,adminTransition,respond,expire,reviewOrder,STATUS,REASON,OUTSIDE,inRange,validQuantity,descendantIds} from './domain.js';
 import {normalizePhone,searchKeys} from './catalog-keys.js';
 
-export function createService({db,auth,HttpsError,increment,validImage}){
+export function createService({db,auth,HttpsError,increment,validImage,push=null,onNotices=()=>{}}){
 const perms=['home','orders','products','categories','offers','coupons','customers','reviews','notifications','reports','settings','users'];
 const fail=(m,code='invalid-argument')=>{throw new HttpsError(code,m)};
 const demand=(c,m,code)=>{if(!c)fail(m,code)};
@@ -118,20 +118,28 @@ async function catalog(t,customerId,cart){
 }
 const brief=b=>{const {visibleCoupons,applicable,...rest}=b;return {...rest,coupon:rest.coupon?{id:rest.coupon.id,name:rest.coupon.name,nameEn:rest.coupon.nameEn||'',amount:rest.coupon.amount}:null}};
 function trimOrder(o){return clean({...o,bill:brief(o.bill),original:o.original?{...o.original,bill:brief(o.original.bill)}:null,revision:o.revision?{...o.revision,bill:brief(o.revision.bill)}:null})}
-function notice(t,o,recipient,title,body='#'+o.number){const r=coll('notifications').doc();t.create(r,{id:r.id,recipient,orderId:o.id,title,body,demo:!!o.demo,at:Date.now(),read:false})}
+// Collect notices only from the successful transaction attempt. Push runs after commit,
+ // and errors never change the successful order operation or the Firestore notification.
+ async function noticeTransaction(fn){
+  let notices=[];
+  const result=await db.runTransaction(async t=>{notices=[];return fn(t,notices)});
+  if(notices.length)try{onNotices(notices)}catch(e){console.warn('Push dispatch unavailable')}
+  return result;
+ }
+ function notice(t,notices,o,recipient,title,body='#'+o.number){const r=coll('notifications').doc(),n={id:r.id,recipient,orderId:o.id,title,body,demo:!!o.demo,at:Date.now(),read:false};t.create(r,n);notices.push(n)}
 function validateCart(cart){demand(Array.isArray(cart)&&cart.length>0&&cart.length<=100&&new Set(cart.map(x=>x.id)).size===cart.length&&cart.every(x=>safeId(x.id)&&validQuantity(x.qty)),'راجع الأصناف والكميات')}
 async function submit(req,uid,p){
  validateCart(p.cart);demand(safeId(p.requestId)&&safeId(p.addressId)&&safeId(p.payment),'بيانات الطلب ناقصة');demand(!p.selected||safeId(p.selected),'كوبون غير صالح');
  demand(customerAuth(req),'سجّل الدخول بالبريد أو Google','failed-precondition');
  const ref=doc('orders',uid+'_'+p.requestId),counter=doc('private','orderCounter');
- return db.runTransaction(async t=>{
+ return noticeTransaction(async (t,notices)=>{
   const [prior,profile,seq]=await getAll(t,[ref,doc('customers',uid),counter]);
   if(prior.exists)return {id:prior.id,number:prior.data().number};
   demand(profile.exists&&phone(profile.data().phone)&&str(profile.data().name,100)&&profile.data().email===req.auth.token.email,'أكمل بيانات الحساب أولاً');
   const customer={id:uid,...profile.data()},data=await catalog(t,uid,p.cart),demo=data.settings.demoMode===true,address=demo&&p.addressId===testAddress.id?testAddress:!demo?customer.addresses?.find(a=>a.id===p.addressId):null;demand(address,'اختر موقع التوصيل المحفوظ');
   const o=trimOrder({...createOrder({cart:p.cart,user:customer,address,payment:p.payment,data,selected:p.selected,now:Date.now()}),id:ref.id,demo,number:String((seq.data()?.next||100001))});
   if(o.bill.coupon){const cid=o.bill.coupon.id;const uses={...(customer.couponUses||{}),[cid]:(customer.couponUses?.[cid]||0)+1};t.update(doc('customers',uid),{couponUses:uses});t.update(doc('coupons',cid),{usedCount:(data.coupons.find(c=>c.id===cid)?.usedCount||0)+1});}
-  t.set(counter,{next:Number(o.number)+1});t.create(ref,o);notice(t,o,'admin','طلب جديد بانتظار المراجعة');notice(t,o,uid,'طلبك تحت المراجعة');return {id:ref.id,number:o.number};
+  t.set(counter,{next:Number(o.number)+1});t.create(ref,o);notice(t,notices,o,'admin','طلب جديد بانتظار المراجعة');notice(t,notices,o,uid,'طلبك تحت المراجعة');return {id:ref.id,number:o.number};
  });
 }
 async function mutateOrder(uid,p,type){
@@ -141,7 +149,7 @@ async function mutateOrder(uid,p,type){
  if(type==='transition')demand(txt(p.reason||'')&&['accepted','delivery','delivered','cancelled'].includes(p.next),'الحالة غير صالحة');
  if(type==='respond')demand(bool(p.accept),'الرد غير صالح');
  if(type==='review')demand(Array.isArray(p.items)&&p.items.length<=100&&p.items.every(i=>safeId(i.id)&&txt(i.comment||'',1000))&&txt(p.comment||'',2000),'راجع التقييمات');
- return db.runTransaction(async t=>{
+ return noticeTransaction(async (t,notices)=>{
   const ref=doc('orders',p.orderId),s=await t.get(ref);demand(s.exists,'الطلب غير موجود','not-found');const o=s.data();
   if(['respond','review'].includes(type))demand(o.userId===uid,'غير مصرح','permission-denied');
   let n;
@@ -151,10 +159,10 @@ async function mutateOrder(uid,p,type){
   if(type==='review')n=reviewOrder(o,p.service,p.items.map(i=>({id:i.id,stars:i.stars,comment:i.comment||''})),p.comment||'',Date.now());
   const ratedProducts=type==='review'?await getAll(t,n.review.items.map(item=>doc('products',item.id))):[];
   n=trimOrder(n);t.set(ref,n);
-  if(type==='amend')notice(t,n,o.userId,REASON,n.revision.note||'#'+o.number);
-  if(type==='transition')notice(t,n,o.userId,STATUS[n.status],n.cancelReason||'#'+n.number);
-  if(type==='respond'){notice(t,n,'admin',n.status==='approved'?'وافق العميل على تعديل الطلب':'تم إلغاء الطلب',n.cancelReason||'#'+n.number);if(n.status==='cancelled')notice(t,n,uid,STATUS.cancelled,n.cancelReason)}
-  if(type==='review'){notice(t,n,'admin','تقييم جديد لطلب تم تسليمه');if(!n.demo)for(const item of n.review.items){const r=coll('ratings').doc();t.create(r,{id:r.id,productId:item.id,stars:item.stars,comment:item.comment,at:n.review.at});if(ratedProducts.find(p=>p.id===item.id)?.exists)t.update(doc('products',item.id),{ratingCount:increment(1),ratingSum:increment(item.stars)})}}
+  if(type==='amend')notice(t,notices,n,o.userId,REASON,n.revision.note||'#'+o.number);
+  if(type==='transition')notice(t,notices,n,o.userId,STATUS[n.status],n.cancelReason||'#'+n.number);
+  if(type==='respond'){notice(t,notices,n,'admin',n.status==='approved'?'وافق العميل على تعديل الطلب':'تم إلغاء الطلب',n.cancelReason||'#'+n.number);if(n.status==='cancelled')notice(t,notices,n,uid,STATUS.cancelled,n.cancelReason)}
+  if(type==='review'){notice(t,notices,n,'admin','تقييم جديد لطلب تم تسليمه');if(!n.demo)for(const item of n.review.items){const r=coll('ratings').doc();t.create(r,{id:r.id,productId:item.id,stars:item.stars,comment:item.comment,at:n.review.at});if(ratedProducts.find(p=>p.id===item.id)?.exists)t.update(doc('products',item.id),{ratingCount:increment(1),ratingSum:increment(item.stars)})}}
   return {status:n.status};
  });
 }
@@ -202,10 +210,10 @@ async function manageStaff(uid,p,type){
 }
 async function expireOne(uid,orderId){
  demand(safeId(orderId),'الطلب غير موجود');
- const staff=await readStaff(uid);return db.runTransaction(async t=>{
+ const staff=await readStaff(uid);return noticeTransaction(async (t,notices)=>{
   const ref=doc('orders',orderId),s=await t.get(ref);demand(s.exists,'الطلب غير موجود','not-found');const o=s.data();
   demand(o.userId===uid||can(staff,'orders'),'غير مصرح','permission-denied');
-  const n=expire(o,Date.now());if(n!==o){t.set(ref,n);notice(t,n,n.userId,STATUS.cancelled,n.cancelReason);notice(t,n,'admin','انتهت مهلة الموافقة',n.cancelReason)}return {status:n.status};
+  const n=expire(o,Date.now());if(n!==o){t.set(ref,n);notice(t,notices,n,n.userId,STATUS.cancelled,n.cancelReason);notice(t,notices,n,'admin','انتهت مهلة الموافقة',n.cancelReason)}return {status:n.status};
  });
 }
 async function setDemoMode(uid,enabled){
@@ -231,6 +239,16 @@ async function api(req){
    case 'amend':case 'transition':case 'respond':case 'review':return await mutateOrder(uid,p,p.action);
    case 'catalogChanges':return await catalogChanges(uid,p.changes);
    case 'expire':return await expireOne(uid,p.orderId);
+   case 'pushKey':case 'pushSubscribe':case 'pushRemove':case 'pushTest':{
+    demand(!!push,'إشعارات الجهاز غير متاحة حالياً','failed-precondition');
+    if(p.action==='pushRemove')return await push.remove(uid,p.endpoint);
+    demand(['customer','admin'].includes(p.mode),'نوع الجهاز غير صالح');
+    if(p.mode==='admin')await requireStaff(uid,'notifications');
+    else {demand(customerAuth(req),'سجّل الدخول كعميل','permission-denied');const c=await doc('customers',uid).get();demand(c.exists,'أكمل بيانات الحساب أولاً','failed-precondition')}
+    if(p.action==='pushKey')return await push.publicKey();
+    if(p.action==='pushTest')return await push.test(uid,p.endpoint,p.mode);
+    try{return await push.register(uid,p.mode,p.lang,p.subscription)}catch(e){console.warn('Push registration failed',e.code||e.name);fail('تعذر تسجيل إشعارات الجهاز، حاول مجدداً','failed-precondition')}
+   }
    case 'markRead':return await markRead(uid,p.ids);
    case 'createStaff':case 'updateStaff':case 'passwordStaff':return await manageStaff(uid,p,p.action);
    default:fail('طلب غير معروف');
@@ -238,11 +256,11 @@ async function api(req){
  }catch(e){if(e instanceof HttpsError)throw e;console.error('API failure',e.code||e.name);if(e.message&&/[\u0600-\u06ff]/.test(e.message))throw new HttpsError('failed-precondition',e.message);throw new HttpsError('internal','تعذر إتمام العملية، حاول مرة أخرى');}
 }
 async function expireOrders(){
-  return db.runTransaction(async t=>{
+  return noticeTransaction(async (t,notices)=>{
     const s=await t.get(coll('orders').where('status','==','amend').where('revision.expiresAt','<=',Date.now()).limit(15));
     for(const d of s.docs){const o=d.data(),n=expire(o,Date.now());if(n!==o){ // expire returns the original object if not due
       if(n.status!=='cancelled')continue;
-      t.set(d.ref,n);notice(t,n,n.userId,STATUS.cancelled,n.cancelReason);notice(t,n,'admin','انتهت مهلة الموافقة',n.cancelReason);
+      t.set(d.ref,n);notice(t,notices,n,n.userId,STATUS.cancelled,n.cancelReason);notice(t,notices,n,'admin','انتهت مهلة الموافقة',n.cancelReason);
     }}
     return {scanned:s.size};
   });
