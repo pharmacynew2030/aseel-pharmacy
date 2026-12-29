@@ -15,3 +15,5 @@ service-account*.json
 .dev.vars
 .dev.vars.*
 .wrangler/
+
+public/ocr/

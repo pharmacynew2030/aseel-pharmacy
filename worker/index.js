@@ -33,13 +33,15 @@ export function createWorker(deps={}){
  };
  return {
   async fetch(req,env){
-   const origin=req.headers.get('origin'),allowed=(env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean),cors=origin&&allowed.includes(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{};
+   const url=new URL(req.url);
+   if(req.method==='GET'&&url.pathname==='/'&&env.ASSETS){url.pathname='/index.html';return env.ASSETS.fetch(new Request(url,req))}
+   const origin=req.headers.get('origin'),allowed=(env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean),cors=origin&&(allowed.includes(origin)||origin===url.origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{};
    const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...cors};
    const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
    if(origin&&!cors['Access-Control-Allow-Origin'])return reply({error:{message:'Origin not allowed'}},403);
    const path=new URL(req.url).pathname;
    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'3600'}});
-   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.4.0',configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&env.CLOUDINARY_API_SECRET&&env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY)});
+   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.5.0',configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&env.CLOUDINARY_API_SECRET&&env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY)});
    if(req.method!=='POST'||!['/api','/upload'].includes(path))return reply({error:{message:'Not found'}},404);
    try{
     const bearer=req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];if(!bearer)error('unauthenticated','سجّل الدخول أولاً');
@@ -50,7 +52,7 @@ export function createWorker(deps={}){
     return reply({result:await service.api({auth,data})});
    }catch(e){if(!(e instanceof HttpsError))console.error('Worker operation failure',e.code||e.name);return reply({error:{code:e instanceof HttpsError?e.code:'internal',message:e instanceof HttpsError?e.message:'تعذر الاتصال بالخادم، حاول لاحقاً'}},e instanceof HttpsError?statuses[e.code]||400:500)}
   },
-  async scheduled(_event,env,ctx){if(env.FIREBASE_SERVICE_ACCOUNT)ctx.waitUntil(build(env).service.expireOrders())}
+  async scheduled(_event,env,ctx){ctx.waitUntil(build(env).service.expireOrders())}
  };
 }
 export default createWorker();

@@ -46,7 +46,7 @@ export async function fetchCatalogPage(spec,after,version){
  if(!configured||!spec)return {rows:[],more:false,cursor:null};
  const size=spec.size||PAGE_SIZE,key=JSON.stringify([version,spec,after]),isPublic=spec.visible===true&&version!==null;
  return cached(key,async()=>{
-  const run=(g,cursor=after)=>getDocs(query(collection(db,'products'),...(spec.visible?[where('visible','==',true)]:[]),...(spec.search?[where('searchKeys','array-contains',spec.search)]:[]),...(g?[g]:[]),orderBy(documentId()),...(cursor?[startAfter(cursor)]:[]),limit(size)));
+  const run=(g,cursor=after)=>getDocs(query(collection(db,'products'),...(spec.drafts?[where('visible','==',false)]:spec.visible?[where('visible','==',true)]:[]),...(spec.search?[where('searchKeys','array-contains',spec.search)]:[]),...(g?[g]:[]),orderBy(documentId()),...(cursor?[startAfter(cursor)]:[]),limit(size)));
   const sets=await Promise.all(groups(spec).map(g=>run(g)));
   // Explicit offer IDs are ordered locally; query just enough IDs for one page.
   // Use the indexed id field rather than documentId IN, because Firestore rules

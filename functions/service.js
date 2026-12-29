@@ -1,3 +1,4 @@
+import {normalizeBarcode,validateIntake} from './product-intake.js';
 import {createOrder,amendOrder,adminTransition,respond,expire,reviewOrder,STATUS,REASON,OUTSIDE,inRange,validQuantity,descendantIds} from './domain.js';
 import {normalizePhone,searchKeys} from './catalog-keys.js';
 
@@ -25,7 +26,10 @@ function merchantSettings(s){
  demand(s&&str(s.name,120)&&str(s.nameEn,120)&&image(s.logo)&&(!s.phone||phone(s.phone)),'راجع الاسم والشعار ورقم التواصل');
  demand(point(s.branch)&&(!s.deliveryReady||s.branch.lat!==0||s.branch.lng!==0)&&bool(s.deliveryReady)&&Number.isFinite(s.radiusKm)&&s.radiusKm>0&&s.radiusKm<=200&&integer(s.deliveryFee)&&integer(s.freeThreshold),'راجع موقع التوصيل والرسوم');
  demand(Array.isArray(s.payments)&&s.payments.length>0&&s.payments.length<=12&&new Set(s.payments.map(p=>p.id)).size===s.payments.length&&s.payments.every(p=>safeId(p.id)&&str(p.label,150)&&bool(p.enabled)),'راجع طرق الدفع');
- return {name:s.name,nameEn:s.nameEn,logo:s.logo||'',phone:s.phone||'',branch:{lat:s.branch.lat,lng:s.branch.lng},deliveryReady:s.deliveryReady,radiusKm:s.radiusKm,deliveryFee:s.deliveryFee,freeThreshold:s.freeThreshold,vipOrders:integer(s.vipOrders,1,10000)?s.vipOrders:5,payments:s.payments.map(p=>({id:p.id,label:p.label,enabled:p.enabled}))};
+ const defaultLayout=[{id:'banner',enabled:true,title:'',titleEn:''},{id:'categories',enabled:true,title:'الأقسام الرئيسية',titleEn:'Main categories'},{id:'products',enabled:true,title:'منتجات الصيدلية',titleEn:'Pharmacy products'}];
+ const homeLayout=s.homeLayout??defaultLayout;
+ demand(Array.isArray(homeLayout)&&homeLayout.length===3&&new Set(homeLayout.map(x=>x.id)).size===3&&homeLayout.every(x=>['banner','categories','products'].includes(x.id)&&bool(x.enabled)&&txt(x.title,100)&&txt(x.titleEn,100)),'راجع إعدادات واجهة العميل');
+ return {homeLayout:homeLayout.map(({id,enabled,title,titleEn})=>({id,enabled,title,titleEn})),name:s.name,nameEn:s.nameEn,logo:s.logo||'',phone:s.phone||'',branch:{lat:s.branch.lat,lng:s.branch.lng},deliveryReady:s.deliveryReady,radiusKm:s.radiusKm,deliveryFee:s.deliveryFee,freeThreshold:s.freeThreshold,vipOrders:integer(s.vipOrders,1,10000)?s.vipOrders:5,payments:s.payments.map(p=>({id:p.id,label:p.label,enabled:p.enabled}))};
 }
 function discountFields(x){
  demand(str(x.name,120)&&['percent','fixed'].includes(x.type)&&integer(x.value,1,x.type==='percent'?100:100000000)&&bool(x.enabled),'راجع بيانات الخصم');
@@ -37,8 +41,10 @@ function discountFields(x){
 function catalogValue(c,x,id){
  if(c==='settings')return merchantSettings(x);
  if(c==='products'){
-  demand(str(x.name,200)&&str(x.en,200)&&integer(x.price,1)&&safeId(x.category)&&bool(x.visible)&&image(x.image)&&txt(x.description||'')&&txt(x.brand||'',100),'راجع بيانات المنتج');
-  return {id,name:x.name,en:x.en,price:x.price,category:x.category,visible:x.visible,image:x.image||'',description:x.description||'',brand:x.brand||'',asset:null,searchKeys:searchKeys(x)};
+  const barcode=normalizeBarcode(x.barcode);
+  demand(txt(x.name,200)&&txt(x.en,200)&&integer(x.price,x.visible?1:0)&&(safeId(x.category)||(!x.visible&&x.category===''))&&bool(x.visible)&&image(x.image)&&txt(x.description||'')&&txt(x.brand||'',100)&&(!x.barcode||barcode),'راجع بيانات المنتج');
+  demand(!validateIntake({...x,barcode}),validateIntake({...x,barcode})||'راجع بيانات المنتج');
+  return {id,name:x.name.trim(),en:x.en.trim(),price:x.price,category:x.category,visible:x.visible,image:x.image||'',description:x.description||'',brand:x.brand||'',barcode,asset:null,searchKeys:searchKeys(x)};
  }
  if(c==='categories'){
   demand(str(x.name,100)&&str(x.en,100)&&(x.parent===null||safeId(x.parent))&&x.parent!==id&&image(x.image),'راجع بيانات القسم');
@@ -62,7 +68,14 @@ async function catalogChanges(uid,changes){
   const changedProducts=new Map(ops.filter(x=>x.collection==='products').map(x=>[x.id,x.value]));
   for(const x of ops){const m=maps[x.collection];if(m)x.value===null?m.delete(x.id):m.set(x.id,x.value)}
   const c=[...maps.categories.values()];for(const x of c){demand(!x.parent||maps.categories.has(x.parent),'القسم الأب غير موجود');demand(!x.parent||!descendantIds(c,x.id).has(x.parent),'لا يمكن إنشاء حلقة في الأقسام')}
-  for(const p of changedProducts.values())if(p)demand(maps.categories.has(p.category),'القسم غير موجود');
+  for(const p of changedProducts.values())if(p&&(p.visible||p.category))demand(maps.categories.has(p.category),'القسم غير موجود');
+  const barcodeOwners=new Map();
+  for(const [id,p] of changedProducts)if(p?.barcode){
+   demand(!barcodeOwners.has(p.barcode),'الباركود مكرر في الدفعة');
+   barcodeOwners.set(p.barcode,id);
+  }
+  const existingCodes=await Promise.all([...barcodeOwners.keys()].map(code=>t.get(coll('products').where('barcode','==',code).limit(26))));
+  for(const [i,[barcode,owner]] of [...barcodeOwners.entries()].entries())demand(existingCodes[i].docs.every(d=>d.id===owner||(changedProducts.has(d.id)&&changedProducts.get(d.id)?.barcode!==barcode)),'هذا الباركود مسجل لصنف آخر');
   demand(ops.filter(r=>r.collection==='categories'&&r.value===null).length<=1,'احذف قسماً واحداً في كل مرة');
   for(const x of ops.filter(r=>r.collection==='categories'&&r.value===null)){
    const rs=await t.get(coll('products').where('category','==',x.id).limit(26));
