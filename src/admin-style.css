@@ -169,3 +169,19 @@ html[dir=rtl] .admin-app .input-with-icon svg{right:13px;left:auto}
 .admin-login .btn:disabled{background:#e9edf3;color:#53647a}
 .admin-login .panel>a{color:#174a85;font-weight:700}
 @media(max-width:760px){.admin-app .intake-methods-full{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:10px}.admin-app .intake-methods-full .intake-method{min-height:135px}.admin-app .intake-methods-full .intake-method strong{font-size:14px}.admin-app .admin-header{gap:7px}.admin-app .language-button{padding:6px 9px;font-size:12px}}
+
+/* More comfortable desktop density, preserving brand and navigation identity. */
+@media(min-width:761px){
+ .admin-app,.admin-login{font-size:14px}
+ .admin-app .admin-side nav button{font-size:13px;min-height:40px;padding:10px 12px}
+ .admin-app .admin-main h1{font-size:clamp(23px,1.9vw,29px)}
+ .admin-app .admin-main h2{font-size:18px}
+ .admin-app .admin-main h3{font-size:15px}
+ .admin-app .section-head p,.admin-app .admin-title p{font-size:13px}
+ .admin-app .btn,.admin-login .btn{font-size:13px;min-height:38px;padding:8px 13px}
+ .admin-app table{font-size:13px}
+ .admin-app th,.admin-app td{padding:10px 9px}
+ .admin-app .intake-methods-full .intake-method strong{font-size:16px}
+ .admin-app .intake-methods-full .intake-method{min-height:155px}
+ .admin-login h1{font-size:23px}
+}

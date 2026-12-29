@@ -1,6 +1,6 @@
 import {tr,useLanguage,language,setLanguage,locale,nameOf} from '../i18n';
 import React,{useEffect,useRef,useState} from 'react';
-import {Bell,ShoppingCart,Heart,Menu,User,MapPin,Tag,Plus,Minus,X,ChevronLeft,Star,Phone,MessageCircle,Search,Check,Package,ShieldCheck,Truck,AlertTriangle,CheckCircle2,XCircle,ClipboardList,ChevronRight} from 'lucide-react';
+import {Bell,ShoppingCart,Heart,Menu,User,MapPin,Tag,Plus,Minus,X,ChevronLeft,Star,Phone,MessageCircle,Search,Check,Package,ShieldCheck,Truck,AlertTriangle,CheckCircle2,XCircle,ClipboardList,ChevronRight,Eye,EyeOff,LockKeyhole} from 'lucide-react';
 import {money,STATUS} from '../domain';
 import {markRead} from '../store';
 export const Icon={Bell,ShoppingCart,Heart,Menu,User,MapPin,Tag,Plus,Minus,X,ChevronLeft,Star,Phone,MessageCircle,Search,Check,Package,ShieldCheck,Truck,AlertTriangle,CheckCircle2,XCircle,ClipboardList,ChevronRight};
@@ -25,4 +25,9 @@ export function useToastNotifications(data,recipient){
  useEffect(()=>{if(!recipient)return;if(initial.current!==recipient){initial.current=recipient;known.current=new Set();queue.current=[]}const list=data.notifications.filter(n=>n.recipient===recipient);const latest=list.filter(n=>!n.read&&!known.current.has(n.id)).sort((a,b)=>a.at-b.at);list.forEach(n=>known.current.add(n.id));if(latest.length){playNotice();for(const n of latest)queue.current.push(n.title);if(!shown.current)show(queue.current.shift())}},[data.notifications,recipient]);
  return [toast,s=>{queue.current.unshift(s);if(!shown.current)show(queue.current.shift())}];
 }
-export function Toast({text}){return text?<div className="toast"><Bell size={20}/>{tr(text)}</div>:null}
+export function PasswordInput({className='',...props}){
+ const [visible,setVisible]=useState(false);useLanguage();
+ const label=tr(visible?'إخفاء كلمة المرور':'إظهار كلمة المرور');
+ return <span className={'password-control '+className}><LockKeyhole className="password-lock" size={18} aria-hidden="true"/><input {...props} type={visible?'text':'password'}/><button type="button" className="password-toggle" aria-label={label} title={label} aria-pressed={visible} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></span>
+}
+export function Toast({text}){return text?<div className="toast" role="status" aria-live="polite" aria-atomic="true"><Bell size={16} aria-hidden="true"/><span>{tr(text)}</span></div>:null}

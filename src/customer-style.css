@@ -211,3 +211,49 @@
  .customer-app .coupon-code{min-width:108px;font-size:14px}.customer-app .coupon{padding:12px}
  .customer-app .cart-row .photo{width:70px;height:70px}.customer-app .mobile-nav button{font-size:11px;min-height:61px}
 }
+
+/* Compact card controls with wrap fallback: never crop the Add action. */
+.customer-app .product-card{min-width:0;gap:7px}
+.customer-app .product-card .card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+.customer-app .product-card .qty{min-width:0;border-radius:7px}
+.customer-app .product-card .qty button{min-width:27px;min-height:30px;padding:4px}
+.customer-app .product-card .qty button svg{width:14px;height:14px}
+.customer-app .product-card .qty b{min-width:20px;font-size:12px}
+.customer-app .product-card .card-actions .btn{
+ flex:1 1 78px;min-width:0;min-height:33px;padding:6px 8px;gap:5px;
+ font-size:12px;line-height:1.2;white-space:nowrap;border-radius:7px;
+}
+.customer-app .product-card .card-actions .btn svg{flex:0 0 15px;width:15px;height:15px}
+.customer-app .product-card .name-btn{font-size:14px}
+.customer-app .product-card .price strong{font-size:19px}
+.customer-app .mobile-nav button{min-width:0;min-height:49px;padding:5px 7px;gap:3px;font-size:11px}
+.customer-app .mobile-nav svg{width:20px;height:20px}
+.customer-app{padding-bottom:53px}
+.customer-app .toast{top:12px;bottom:auto}
+@media(min-width:761px){
+ .customer-app .store-main:not(.amendment-review){font-size:14px}
+ .customer-app .store-main:not(.amendment-review) h1{font-size:clamp(22px,2.1vw,29px)}
+ .customer-app .store-main:not(.amendment-review) h2{font-size:18px}
+ .customer-app .store-main:not(.amendment-review) h3{font-size:15px}
+ .customer-app .store-main:not(.amendment-review) .hero-copy h1{font-size:clamp(24px,3.4vw,39px)}
+ .customer-app .store-main:not(.amendment-review) .hero-copy p{font-size:16px}
+ .customer-app .store-main:not(.amendment-review) .btn{font-size:13px;min-height:38px;padding:8px 13px}
+ .customer-app .store-main:not(.amendment-review) .product-card .card-actions .btn{font-size:12px;min-height:33px;padding:6px 8px}
+ .customer-app .store-main:not(.amendment-review) .product-detail h1{font-size:clamp(23px,2.5vw,32px)}
+ .customer-app .store-main:not(.amendment-review) .product-detail h2{font-size:25px}
+ .customer-app .store-main:not(.amendment-review) .price strong{font-size:21px}
+ .customer-app .store-main:not(.amendment-review) .product-card .price strong{font-size:19px}
+ .customer-app .store-main:not(.amendment-review) .bill-total strong{font-size:23px}
+ .customer-app .store-nav .nav-links>button{font-size:13px;padding:8px 12px}
+ .customer-app .head-actions .icon{font-size:13px}
+ .customer-app .topbar{font-size:12px}
+}
+@media(max-width:760px){
+ .customer-app .product-card .name-btn{font-size:13px}
+ .customer-app .product-card .price strong{font-size:17px}
+ .customer-app .product-card .qty button{min-width:28px;min-height:33px}
+ .customer-app .product-card .card-actions .btn{min-height:36px}
+ .customer-app .mobile-nav button{min-height:52px}
+ .customer-app{padding-bottom:56px}
+ .customer-app .store-main{padding-bottom:24px}
+}

@@ -12,3 +12,27 @@
 .notice-symbol.cancelled,.notice-symbol.amend{background:#ffe9e9;color:#b52236}
 .notice-symbol.delivered{background:#e4f7e9;color:#127744}
 .notice-symbol.rating,.notice-symbol.review{background:#fff2be;color:#8b6300}
+
+/* Compact top notifications, identical placement in both languages. */
+.toast,.customer-app .toast{
+ position:fixed;top:12px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);
+ width:max-content;max-width:min(440px,calc(100vw - 24px));height:auto;
+ padding:8px 13px;gap:8px;align-items:center;border:1px solid #ffd000;
+ border-radius:8px;background:#062454;color:#fff;
+ font-size:13px;line-height:1.45;box-shadow:0 3px 12px #122c5a33;pointer-events:none;
+}
+.toast>svg{flex:0 0 16px}
+.toast>span{min-width:0;overflow-wrap:anywhere}
+/* Password eye remains available whether the input is masked or visible. */
+.password-control{position:relative;display:block;width:100%;color:#062454}
+.password-control .password-lock{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);pointer-events:none}
+.password-control input,.customer-app .password-control input,.admin-login .password-control input,.admin-app .password-control input:not([type=checkbox]):not([type=radio]){
+ width:100%;min-height:46px;padding-inline-start:40px;padding-inline-end:44px;
+}
+.password-control .password-toggle{
+ position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);
+ width:36px;height:36px;padding:0;display:grid;place-items:center;
+ border:0;border-radius:6px;background:transparent;color:#365b88;cursor:pointer;
+}
+.password-control .password-toggle:hover{background:#e9effb}
+.password-control .password-toggle:focus-visible{outline:2px solid #1f67be;outline-offset:0}
