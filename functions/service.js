@@ -6,7 +6,51 @@ import {normalizeBarcode,validateIntake} from './product-intake.js';
 import {createOrder,amendOrder,adminTransition,respond,expire,reviewOrder,STATUS,REASON,OUTSIDE,inRange,distanceKm,validQuantity,descendantIds} from './domain.js';
 import {normalizePhone,searchKeys} from './catalog-keys.js';
 
-export function createService({db,auth,HttpsError,increment,validImage,push=null,onNotices=()=>{}}){
+// One-time retirement of the explicitly identified test catalogue. Never delete real orders,
+ // customers, offers, banners or unrelated products. Only the scheduled Worker invokes this.
+const RETIRED_TEST_PRODUCTS={
+ '4613a013-987f-471d-998c-0838fca613f6':'تجريبي — فرشاة أسنان',
+ '5d9f0c2b-0b83-4f56-9d84-fc21eb169720':'تجريبي — كريم مرطب',
+ 'aa1e64f0-620e-4b1f-9647-8bc844a13913':'تجريبي — غسول يدين',
+ 'c9ab8cbb-b687-4c43-bcfe-59dd82324f0d':'تجريبي — واقي شمس',
+ 'ea1433d7-b54a-4460-b7ab-925f12f377b1':'تجريبي — شامبو أطفال',
+ 'ef882471-0df1-462e-95bf-a7a45d041c51':'تجريبي — مناديل مبللة'
+};
+const RETIRED_TEST_CATEGORY='d2fbb764-a0ce-4df6-850d-90ace652cae4';
+const TEST_COUPON_NAMES=['كوبون تجريبي','كوبون تجريبي 10%','Demo 10% coupon'];
+export async function retireDemoCatalog(db,increment){
+ const ref=(c,id)=>db.collection(c).doc(id),meta=ref('catalogMeta','main'),settings=ref('settings','main');
+ return db.runTransaction(async t=>{
+  const prior=await t.get(meta);
+  if(prior.data()?.demoRetirement?.done)return prior.data().demoRetirement;
+  const productIds=[...Object.keys(RETIRED_TEST_PRODUCTS),...demoProducts.map(p=>p.id)];
+  const catIds=[RETIRED_TEST_CATEGORY,testCategory];
+  const [cfg,...products]=await t.getAll(settings,...productIds.map(id=>ref('products',id)));
+  const categories=await t.getAll(...catIds.map(id=>ref('categories',id)));
+  const [coupon,flagged,...named]=await Promise.all([
+   t.get(ref('coupons','aseel-test-coupon')),
+   t.get(db.collection('coupons').where('demo','==',true).limit(100)),
+   ...TEST_COUPON_NAMES.map(name=>t.get(db.collection('coupons').where('name','==',name).limit(100)))
+  ]);
+  const deletable=products.filter(d=>d.exists&&(Object.hasOwn(RETIRED_TEST_PRODUCTS,d.id)?d.data().name===RETIRED_TEST_PRODUCTS[d.id]:d.data().demo===true));
+  const deleting=new Set(deletable.map(d=>d.id));
+  const coupons=[...new Map([coupon,...flagged.docs,...named.flatMap(q=>q.docs)].filter(d=>d.exists&&(d.data().demo===true||TEST_COUPON_NAMES.includes(d.data().name))).map(d=>[d.id,d])).values()];
+  const removableCategories=[];
+  for(const d of categories){
+   if(!d.exists||!(d.id===RETIRED_TEST_CATEGORY?d.data().name==='أصناف تجريبية':d.data().demo===true))continue;
+   const [contents,children]=await Promise.all([t.get(db.collection('products').where('category','==',d.id).limit(30)),t.get(db.collection('categories').where('parent','==',d.id).limit(1))]);
+   if(!children.docs.length&&contents.docs.every(p=>deleting.has(p.id)))removableCategories.push(d);
+  }
+  // Preserve the exact offer's product IDs: removing the IDs would turn it into a store-wide offer.
+  for(const d of [...deletable,...coupons,...removableCategories])t.delete(d.ref);
+  if(cfg.exists&&cfg.data().demoMode===true)t.update(settings,{demoMode:false});
+  const result={done:true,products:deletable.length,coupons:coupons.length,categories:removableCategories.length,skippedProducts:products.filter(d=>d.exists&&!deleting.has(d.id)).length,at:Date.now()};
+  t.set(meta,{version:increment(1),demoRetirement:result},{merge:true});
+  return result;
+ });
+}
+
+export function createService({db,auth,HttpsError,increment,validImage,push=null,onNotices=()=>{},demoToolsEnabled=true}){
 const perms=['home','orders','products','categories','offers','coupons','customers','reviews','notifications','reports','settings','users'];
 const fail=(m,code='invalid-argument')=>{throw new HttpsError(code,m)};
 const demand=(c,m,code)=>{if(!c)fail(m,code)};
@@ -78,7 +122,7 @@ async function catalogChanges(uid,changes){
    demand(canAct(staff,mapPerm[x.collection],x.value===null?'delete':old.exists?'edit':'create'),'لا تملك صلاحية هذه العملية','permission-denied');
    demand(!prior?.demo&& !x.id.startsWith('aseel-test-'),'تتم إدارة بيانات الاختبار من وضع الاختبار');
    if(x.collection==='coupons'&&x.value)x.value.usedCount=prior?.usedCount||0;
-   if(x.collection==='settings'&&x.value)x.value.demoMode=prior?.demoMode===true;
+   if(x.collection==='settings'&&x.value)x.value.demoMode=demoToolsEnabled&&prior?.demoMode===true;
   }
   const changed=ops.map(o=>o.collection),needsCats=changed.some(x=>x==='products'||x==='categories'),needsBanners=changed.some(x=>x==='offers'||x==='banners');
   const empty={docs:[]};
@@ -250,10 +294,10 @@ async function api(req){
  try{
   const uid=userOf(req),p=req.data||{};
   switch(p.action){
-   case 'setDemoMode':return await setDemoMode(uid,p.enabled);
+   case 'setDemoMode':demand(demoToolsEnabled,'تم إنهاء وضع الاختبار','failed-precondition');return await setDemoMode(uid,p.enabled);
    case 'profile':return await profile(req,uid,p);
    case 'addresses':return await addresses(req,uid,p);
-   case 'testDeliveryRange':return await testDeliveryRange(uid);
+   case 'testDeliveryRange':demand(demoToolsEnabled,'تم إنهاء وضع الاختبار','failed-precondition');return await testDeliveryRange(uid);
    case 'submit':return await submit(req,uid,p);
    case 'amend':case 'transition':case 'respond':case 'review':return await mutateOrder(uid,p,p.action);
    case 'catalogChanges':return await catalogChanges(uid,p.changes);

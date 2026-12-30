@@ -218,3 +218,56 @@ test('Delivery calculation is consistent on client and server at 99.99, 100 and 
   assert.equal(calculate(cart,data).remaining,0);
  }
 });
+
+test('One-time retirement removes only the confirmed demo products and coupons while preserving the banner and its exact offer',async()=>{
+ const {retireDemoCatalog}=await import('../functions/service.js');
+ const db=memoryDb(),inc=x=>({$inc:x});
+ const ids=[
+  ['4613a013-987f-471d-998c-0838fca613f6','تجريبي — فرشاة أسنان'],
+  ['5d9f0c2b-0b83-4f56-9d84-fc21eb169720','تجريبي — كريم مرطب'],
+  ['aa1e64f0-620e-4b1f-9647-8bc844a13913','تجريبي — غسول يدين'],
+  ['c9ab8cbb-b687-4c43-bcfe-59dd82324f0d','تجريبي — واقي شمس'],
+  ['ea1433d7-b54a-4460-b7ab-925f12f377b1','تجريبي — شامبو أطفال'],
+  ['ef882471-0df1-462e-95bf-a7a45d041c51','تجريبي — مناديل مبللة']
+ ];
+ const category='d2fbb764-a0ce-4df6-850d-90ace652cae4';
+ const offer={id:'offer',enabled:true,products:ids.map(([id])=>id),categories:[],value:10};
+ const banner={id:'banner',enabled:true,offerId:'offer',images:['a','b']};
+ db.docs.set('settings/main',{demoMode:true,deliveryFee:0,branch:{lat:26.3,lng:43.9}});
+ db.docs.set('catalogMeta/main',{version:6});
+ db.docs.set('categories/'+category,{name:'أصناف تجريبية',parent:null});
+ db.docs.set('categories/aseel-test-category',{name:'Demo',demo:true,parent:null});
+ db.docs.set('categories/real',{name:'Real'});
+ db.docs.set('products/real',{name:'Real product',category:'real'});
+ for(const [id,name] of ids)db.docs.set('products/'+id,{id,name,category});
+ for(const p of demoProducts)db.docs.set('products/'+p.id,p);
+ db.docs.set('coupons/aseel-test-coupon',{name:'كوبون تجريبي 10%',demo:true});
+ db.docs.set('coupons/test-manual',{name:'كوبون تجريبي'});
+ db.docs.set('coupons/real',{name:'Real voucher'});
+ db.docs.set('offers/offer',offer);
+ db.docs.set('banners/banner',banner);
+ db.docs.set('orders/historical',{demo:true,number:1});
+ db.docs.set('customers/real',{name:'Real customer'});
+ const result=await retireDemoCatalog(db,inc);
+ assert.equal(result.products,12);assert.equal(result.coupons,2);assert.equal(result.categories,2);assert.equal(result.skippedProducts,0);
+ assert.equal(db.docs.get('settings/main').demoMode,false);assert.equal(db.docs.get('settings/main').deliveryFee,0);
+ assert.equal(db.docs.get('catalogMeta/main').version,7);
+ assert.deepEqual(db.docs.get('offers/offer'),offer);assert.deepEqual(db.docs.get('banners/banner'),banner);
+ assert.deepEqual([...db.docs.keys()].filter(k=>k.startsWith('products/')),['products/real']);
+ assert.deepEqual([...db.docs.keys()].filter(k=>k.startsWith('coupons/')),['coupons/real']);
+ assert(db.docs.has('orders/historical'));assert(db.docs.has('customers/real'));
+ assert.deepEqual(await retireDemoCatalog(db,inc),result);assert.equal(db.docs.get('catalogMeta/main').version,7);
+});
+
+test('Retirement does not delete a changed product or its occupied category, and production disables test actions',async()=>{
+ const {retireDemoCatalog}=await import('../functions/service.js');
+ const db=memoryDb(),category='d2fbb764-a0ce-4df6-850d-90ace652cae4',id='4613a013-987f-471d-998c-0838fca613f6';
+ db.docs.set('categories/'+category,{name:'أصناف تجريبية'});
+ db.docs.set('products/'+id,{id,name:'Real renamed product',category});
+ db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
+ const svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true,demoToolsEnabled:false});
+ for(const action of ['setDemoMode','testDeliveryRange'])await assert.rejects(svc.api({auth:{uid:'owner'},data:{action,enabled:true}}),/تم إنهاء وضع الاختبار/);
+ const result=await retireDemoCatalog(db,x=>({$inc:x}));
+ assert.equal(result.products,0);assert.equal(result.skippedProducts,1);
+ assert(db.docs.has('products/'+id));assert(db.docs.has('categories/'+category));
+});

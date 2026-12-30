@@ -1,6 +1,6 @@
 import {loadStorefront,cachedStorefront,evictStorefront} from './storefront.js';
 import {createPush} from './web-push.js';
-import {createService} from '../functions/service.js';
+import {createService,retireDemoCatalog} from '../functions/service.js';
 import {firestore,increment} from './firestore.js';
 import {googleCredentials,HttpsError} from './google-auth.js';
 const error=(code,message)=>{throw new HttpsError(code,message)};
@@ -42,6 +42,7 @@ async function upload(req,env,fetcher){
 }
 // Dependency injection only in tests; deployment uses Google OAuth and real Firestore.
 export function createWorker(deps={}){
+ let retirementDone=false;
  const build=(env,ctx)=>{
   const g=deps.google||googleCredentials(env,deps.fetcher);
   const db=firestore({project:g.project,accessToken:g.accessToken,base:deps.firestoreBase,fetcher:deps.fetcher});
@@ -50,7 +51,7 @@ export function createWorker(deps={}){
    const work=push.sendNotices(notices).catch(e=>console.warn('Background notifications unavailable',e.code||e.name));
    if(ctx?.waitUntil)ctx.waitUntil(work);
   };
-  return {g,db,service:createService({db,auth:g.auth,HttpsError,increment,push,onNotices,validImage:u=>secureImage(u,cloudinaryName(env.CLOUDINARY_CLOUD_NAME))})};
+  return {g,db,service:createService({db,auth:g.auth,HttpsError,increment,push,onNotices,demoToolsEnabled:false,validImage:u=>secureImage(u,cloudinaryName(env.CLOUDINARY_CLOUD_NAME))})};
  };
  return {
   async fetch(req,env,ctx){
@@ -62,7 +63,7 @@ export function createWorker(deps={}){
    if(origin&&!cors['Access-Control-Allow-Origin'])return reply({error:{message:'Origin not allowed'}},403);
    const path=new URL(req.url).pathname;
    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'3600'}});
-   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.17',webPush:true,configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&imageConfig(env).cloud&&imageConfig(env).apiKey&&imageConfig(env).secret),imageService:!imageConfig(env).cloud?'invalid-cloud-name':!imageConfig(env).apiKey||!imageConfig(env).secret?'missing-credentials':'configured'});
+   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.18',webPush:true,configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&imageConfig(env).cloud&&imageConfig(env).apiKey&&imageConfig(env).secret),imageService:!imageConfig(env).cloud?'invalid-cloud-name':!imageConfig(env).apiKey||!imageConfig(env).secret?'missing-credentials':'configured'});
    const homeCache=deps.storefrontCache??globalThis.caches?.default;
    if(path==='/storefront'&&req.method==='GET'){
     try{
@@ -82,7 +83,11 @@ export function createWorker(deps={}){
     return reply({result});
    }catch(e){if(!(e instanceof HttpsError))console.error('Worker operation failure',e.code||e.name);return reply({error:{code:e instanceof HttpsError?e.code:'internal',message:e instanceof HttpsError?e.message:'تعذر الاتصال بالخادم، حاول لاحقاً'}},e instanceof HttpsError?statuses[e.code]||400:500)}
   },
-  async scheduled(_event,env,ctx){ctx.waitUntil(build(env,ctx).service.expireOrders())}
+  async scheduled(_event,env,ctx){
+   const {g,db,service}=build(env,ctx);
+   ctx.waitUntil(service.expireOrders());
+   if(g.project==='aseel-pharmacy'&&!retirementDone)ctx.waitUntil(retireDemoCatalog(db,increment).then(async result=>{retirementDone=result.done;if(result.done)await evictStorefront(deps.storefrontCache??globalThis.caches?.default,'https://aseel-pharmacy.pharmacynew2030.workers.dev')}));
+  }
  };
 }
 export default createWorker();
