@@ -774,3 +774,9 @@
 الخريطة البديلة غير متاحة حالياً، تم الرجوع إلى الخريطة الأساسية.	Alternative map unavailable; using the main map.
 الدبوس في المكان الصحيح — تأكيد الموقع	The pin is in the correct place — confirm location
 راجع إعدادات مزود الخرائط ومفتاح المتصفح	Check map provider settings and browser key
+
+التكبير	Zoom
+تكبير حول الدبوس	Zoom to pin
+عرض نطاق التوصيل	Show delivery area
+تظهر أسماء المحلات والمعالم المسجلة عند التكبير إلى 18 أو أكثر. بعض المحلات غير مسجلة في مصدر الخريطة.	Known shops and landmarks appear at zoom 18 or higher. Some shops are not in the map data.
+الدقة تقديرية. لو الدبوس على المبنى الصحيح، أكد الموقع؛ وإلا حرّكه للمكان الصحيح.	Accuracy is estimated. Confirm if the pin is on the correct building, or move it to the correct place.
