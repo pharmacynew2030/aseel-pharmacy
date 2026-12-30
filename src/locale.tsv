@@ -785,3 +785,18 @@
 نطاق التوصيل يجب أن يكون أكبر من صفر وحتى 200 كم	Delivery radius must be above zero and at most 200 km
 رسوم التوصيل والحد المجاني يجب أن يكونا صفراً أو أكثر	Delivery fee and free delivery threshold must be zero or greater
 ضع رسوم التوصيل 0 للتوصيل المجاني لجميع الطلبات، أو حدد مبلغاً وحداً للتوصيل المجاني. الحد 0 يعني التوصيل المجاني لجميع الطلبات.	Set delivery fees to 0 for free delivery on every order, or enter a fee and a free delivery threshold. A threshold of 0 also makes all deliveries free.
+
+استيراد دفعة بالصور	Import photo batch
+استيراد منتجات مصورة مع مراجعة الأقسام	Import photographed products and review categories
+اختر ملف الدفعة المعتمدة؛ تتم مراجعة الاسم والسعر والقسم والصورة قبل النشر، دون تعديل المنتجات الموجودة.	Choose the approved batch; review names, prices, categories and photos before publishing without changing existing products.
+ملف الدفعة المصورة (JSON)	Photo batch file (JSON)
+صنف جاهز للمراجعة	products ready for review
+منتج منشور ومتحقق منه	products published and verified
+رفع الصور ونشر المنتجات	Upload photos and publish products
+عرض المنتجات المنشورة	View published products
+مراجعة المنتجات الموجودة	Checking existing products
+حفظ المنتجات والتحقق منها	Saving and verifying products
+اكتمل رفع المنتجات والتحقق منها	Products uploaded and verified
+يمكن إعادة المحاولة بدون تكرار الأصناف المحفوظة	Retry without duplicating saved products
+اختر ملف دفعة أصغر من 25 ميجابايت	Choose a batch file under 25 MB
+ملف دفعة غير صالح؛ الحد الأقصى 250 منتجاً	Invalid batch; maximum 250 products

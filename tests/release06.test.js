@@ -177,7 +177,7 @@ test('Admin saves zero delivery fee and a configurable free threshold; invalid l
  db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
  const owner=(action,p={})=>svc.api({auth:{uid:'owner'},data:{action,...p}});
  await owner('setDemoMode',{enabled:true});
- const base={...db.docs.get('settings/main'),branch:{lat:26.3,lng:43.9},deliveryReady:true,radiusKm:5,deliveryFee:0,freeThreshold:10000};
+ const base={...db.docs.get('settings/main'),branch:{lat:26.3,lng:43.9},deliveryReady:true,radiusKm:5,deliveryFee:0,freeThreshold:10000,deliveryHours:{...defaultDeliveryHours(),enabled:false}};
  const save=value=>owner('catalogChanges',{changes:[{collection:'settings',id:'main',value}]});
  await assert.rejects(save({...base,branch:{lat:0,lng:0},deliveryReady:false}),/حدد موقع الصيدلية/);
  await assert.rejects(save({...base,radiusKm:1000}),/نطاق التوصيل/);
