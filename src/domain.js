@@ -3,7 +3,8 @@ export const REASON='تم تعديل الطلب من قبل الصيدلية ل�
 export const OUTSIDE='هذا الموقع خارج نطاق توصيل الصيدلية';
 export const TIMEOUT='تم إلغاء الطلب لتجاوز الوقت المسموح به للموافقة على التعديلات';
 export const id=()=>globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2)+Date.now();
-export const money=n=>new Intl.NumberFormat(globalThis.document?.documentElement.lang==='en'?'en-SA':'ar-SA',{style:'currency',currency:'SAR',maximumFractionDigits:2}).format(n/100);
+const currencyFormatters={ar:new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',maximumFractionDigits:2}),en:new Intl.NumberFormat('en-SA',{style:'currency',currency:'SAR',maximumFractionDigits:2})};
+export const money=n=>currencyFormatters[globalThis.document?.documentElement.lang==='en'?'en':'ar'].format(n/100);
 export const validQuantity=q=>Number.isInteger(q)&&q>0&&q<=999;
 export function distanceKm(a,b){const r=x=>Math.PI*x/180;const dlat=r(b.lat-a.lat),dlon=r(b.lng-a.lng);const s=Math.sin(dlat/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dlon/2)**2;return 6371*2*Math.atan2(Math.sqrt(Math.min(s,1)),Math.sqrt(Math.max(0,1-s)));}
 export function inRange(address,settings){return settings.deliveryReady!==false&&!!address&&Number.isFinite(address.lat)&&Number.isFinite(address.lng)&&Math.abs(address.lat)<=90&&Math.abs(address.lng)<=180&&distanceKm(settings.branch,address)<=settings.radiusKm;}

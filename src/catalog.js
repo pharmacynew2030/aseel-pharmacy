@@ -1,4 +1,5 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {catalogPending,createPageGate} from './catalog-state.js';
 import {collection,query,where,orderBy,documentId,startAfter,limit,getDocs, onSnapshot} from 'firebase/firestore';
 import {db,configured,config} from './firebase';
 import {normalizeSearch} from './catalog-keys';
@@ -72,18 +73,22 @@ export async function fetchProductsByIds(ids,version,visible=true){
 const idle={rows:[],more:false,cursor:null,busy:false,error:'',key:''};
 export function useCatalogPage(spec,version){
  const key=JSON.stringify([spec,version]),[state,setState]=useState(idle),[retry,setRetry]=useState(0);
+ const gateRef=useRef(null);if(!gateRef.current)gateRef.current=createPageGate();
+ const gate=gateRef.current;
  useEffect(()=>{
-  let alive=true;setState({...idle,key,busy:!!spec&&version!==null});
+  let alive=true;gate.reset();setState({...idle,key,busy:catalogPending(spec,configured)});
   if(spec&&version!==null)fetchCatalogPage(spec,null,version).then(value=>alive&&setState({...value,key,busy:false,error:''}),e=>alive&&setState({...idle,key,error:e.message}));
-  return()=>{alive=false};
+  return()=>{alive=false;gate.reset()};
  },[key,retry]);
  const loadMore=async()=>{
   if(state.busy||!state.more||state.key!==key)return;
+  const token=gate.start(key);if(!token)return;
   setState(s=>({...s,busy:true,error:''}));
-  try{const next=await fetchCatalogPage(spec,state.cursor,version);setState(s=>s.key===key?{...next,key,rows:[...new Map([...s.rows,...next.rows].map(p=>[p.id,p])).values()],busy:false,error:''}:s)}
-  catch(e){setState(s=>s.key===key?{...s,busy:false,error:e.message}:s)}
+  try{const next=await fetchCatalogPage(spec,state.cursor,version);if(gate.owns(token))setState(s=>s.key===key?{...next,key,rows:[...new Map([...s.rows,...next.rows].map(p=>[p.id,p])).values()],busy:false,error:''}:s)}
+  catch(e){if(gate.owns(token))setState(s=>s.key===key?{...s,busy:false,error:e.message}:s)}
+  finally{gate.finish(token)}
  };
- return {...(state.key===key?state:{...idle,busy:!!spec}),loadMore,retry:()=>setRetry(n=>n+1)};
+ return {...(state.key===key?state:{...idle,busy:catalogPending(spec,configured)}),loadMore,retry:()=>setRetry(n=>n+1)};
 }
 export function useProductsByIds(ids,version,visible=true){
  const list=distinct(ids),key=JSON.stringify([list,version,visible]),[state,setState]=useState({key:'',rows:[],error:''});
