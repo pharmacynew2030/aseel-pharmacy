@@ -2,12 +2,13 @@ import {useSyncExternalStore} from 'react';
 import {collection,doc,onSnapshot,query,where,orderBy,limit,startAfter,getDocs} from 'firebase/firestore';
 import {auth,db,configured,adminMode,onIdTokenChanged,call,signOut} from './firebase';
 export const defaults={name:'صيدلية أسيل الدواء الطبية',nameEn:'ASEEL ALDAWAA MEDICAL PHARMACY',logo:'',phone:'',branch:{lat:0,lng:0},deliveryReady:false,radiusKm:5,deliveryFee:0,freeThreshold:10000,vipOrders:5,payments:[{id:'cash',label:'الدفع عند الاستلام',enabled:true},{id:'card',label:'الدفع بالبطاقة البنكية عند التوصيل',enabled:true}]};
-const base=()=>({settings:{...defaults},settingsReady:false,categories:[],products:[],offers:[],banners:[],coupons:[],customers:[],orders:[],notifications:[],staff:[],ratings:[],catalogVersion:null,profileReady:false,moreOrders:false,moreNotifications:false});
+const base=()=>({settings:{...defaults},settingsReady:false,homeReady:false,homePreview:null,categories:[],products:[],offers:[],banners:[],coupons:[],customers:[],orders:[],notifications:[],staff:[],ratings:[],catalogVersion:null,profileReady:false,moreOrders:false,moreNotifications:false});
 let state=base(),session={configured,ready:!configured,user:null,staff:null,error:''};
 const listeners=new Set();const emit=()=>listeners.forEach(fn=>fn());const patch=x=>{state={...state,...x};emit()};const sess=x=>{session={...session,...x};emit()};
 const sub=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};
 export const useData=()=>useSyncExternalStore(sub,()=>state);
 export const useSession=()=>useSyncExternalStore(sub,()=>session);
+const publicLive=new Set();
 let publicStops=[],privateStops=[],staffStop=null,customerStops=[],publicCoupons=[],personalCoupons=[];
 let orderRecent=[],orderActive=[],orderArchive=[],orderDetail=[],noticeRecent=[],noticeUnread=[],noticeArchive=[],orderCursor=null,noticeCursor=null,detailStop=null,historyUid=null,historyEpoch=0;
 const HISTORY_SIZE=30;
@@ -41,11 +42,24 @@ const stop=xs=>xs.splice(0).forEach(x=>x());
 const listen=(q,fn,arr)=>arr.push(onSnapshot(q,s=>fn(s),e=>{console.warn('sync failed',e.code);sess({error:'تعذر مزامنة بعض البيانات. تحقق من الاتصال والصلاحيات.'})}));
 const rows=s=>s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.created||b.at||0)-(a.created||a.at||0));
 const watch=(name,key,arr,filters=[])=>listen(query(collection(db,name),...filters),s=>patch({[key]:rows(s)}),arr);
+// Bootstrap only the public, read-only home screen. Live Firestore fields
+// always win, including when a slower cached response arrives afterwards.
+const homeFields=['settings','categories','offers','banners','catalogVersion'];
+function publicField(key,value,extra={}){
+ publicLive.add(key);
+ patch({[key]:value,...extra,homeReady:state.homeReady||homeFields.every(k=>publicLive.has(k))});
+}
+function seedHome(v){
+ if(adminMode||!v||v.schema!==1||!v.settings||!Array.isArray(v.products)||v.products.length>6||!Number.isFinite(v.catalogVersion))return;
+ const next={homeReady:true,homePreview:{rows:v.products,version:v.catalogVersion,demo:!!v.demo}};
+ for(const key of homeFields)if(!publicLive.has(key)&&v[key]!==undefined)next[key]=key==='settings'?{...defaults,...v.settings}:v[key];
+ patch(next);
+}
 function publicData(){
  stop(publicStops);
- listen(doc(db,'settings','main'),s=>patch({settings:s.exists()?{...defaults,...s.data()}:defaults,settingsReady:s.exists()}),publicStops);
- watch('categories','categories',publicStops);listen(doc(db,'catalogMeta','main'),s=>patch({catalogVersion:s.exists()?s.data().version:0}),publicStops);
- watch('offers','offers',publicStops);watch('banners','banners',publicStops);
+ listen(doc(db,'settings','main'),s=>publicField('settings',s.exists()?{...defaults,...s.data()}:defaults,{settingsReady:s.exists()}),publicStops);
+ listen(collection(db,'categories'),s=>publicField('categories',rows(s)),publicStops);listen(doc(db,'catalogMeta','main'),s=>publicField('catalogVersion',s.exists()?s.data().version:0),publicStops);
+ listen(collection(db,'offers'),s=>publicField('offers',rows(s)),publicStops);listen(collection(db,'banners'),s=>publicField('banners',rows(s)),publicStops);
  listen(query(collection(db,'coupons'),where('phone','==','')),s=>{publicCoupons=rows(s);patch({coupons:[...publicCoupons,...personalCoupons]})},publicStops);
 }
 function staffData(staff,uid){
@@ -61,7 +75,7 @@ function staffData(staff,uid){
  
 }
 if(configured){
- if(!adminMode)publicData();
+ if(!adminMode){seedHome(window.__ASEEL_HOME_CACHED__);publicData();Promise.resolve(window.__ASEEL_HOME_FETCH__).then(seedHome).catch(()=>{})}
  onIdTokenChanged(auth,user=>{
   stop(privateStops);stop(customerStops);resetHistory();if(staffStop)staffStop();staffStop=null;personalCoupons=[];
   if(adminMode)state=base();else state={...state,customers:[],orders:[],notifications:[],profileReady:false,moreOrders:false,moreNotifications:false,coupons:publicCoupons};

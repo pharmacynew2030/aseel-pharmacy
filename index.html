@@ -1,1 +1,17 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#061e44"/><link rel="manifest" href="./manifest.webmanifest"/><link rel="apple-touch-icon" href="./aseel-icon-192.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><title>صيدلية أسيل الدواء الطبية</title><script src="./config.js"></script></head><body><div id="root"></div><script type="module" src="/src/customer.jsx"></script></body></html>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#061e44"/><link rel="manifest" href="./manifest.webmanifest"/><link rel="apple-touch-icon" href="./aseel-icon-192.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><title>صيدلية أسيل الدواء الطبية</title><link rel="preconnect" href="https://res.cloudinary.com" crossorigin/><script src="./config.js"></script><script>// Start the public home request before the Firebase/React bundles finish parsing.
+// No customer, cart, authentication or order data is stored here.
+(function(){
+ var config=window.ASEEL_CONFIG||{},project=config.firebase&&config.firebase.projectId,url=config.workerUrl;
+ if(!project||!url||config.emulator===true)return;
+ var key='aseel-home-snapshot-v1:'+project,maxAge=45000;
+ function valid(v){return v&&v.schema===1&&Number.isFinite(v.generatedAt)&&Date.now()-v.generatedAt>=-5000&&Date.now()-v.generatedAt<=maxAge&&v.settings&&Array.isArray(v.categories)&&Array.isArray(v.offers)&&Array.isArray(v.banners)&&Array.isArray(v.products)&&v.products.length<=6&&Number.isFinite(v.catalogVersion)}
+ function preload(v){
+  if(location.hash&&location.hash!=='#home')return;
+  var image=v&&v.firstImage;
+  if(typeof image!=='string'||!image.startsWith('https://res.cloudinary.com/')||document.querySelector('link[data-aseel-home-image]'))return;
+  var link=document.createElement('link');link.rel='preload';link.as='image';link.href=image;link.crossOrigin='anonymous';link.fetchPriority='high';link.dataset.aseelHomeImage='true';document.head.appendChild(link);
+ }
+ try{var saved=JSON.parse(localStorage.getItem(key)||'null');if(valid(saved)){window.__ASEEL_HOME_CACHED__=saved;preload(saved)}}catch{}
+ window.__ASEEL_HOME_FETCH__=fetch(url+'/storefront',{credentials:'omit'}).then(function(r){if(!r.ok)throw Error('Home unavailable');return r.json()}).then(function(v){if(!valid(v))return null;try{localStorage.setItem(key,JSON.stringify(v))}catch{}preload(v);return v}).catch(function(){return null});
+})();
+</script></head><body><div id="root"></div><script type="module" src="/src/customer.jsx"></script></body></html>

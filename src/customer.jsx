@@ -17,10 +17,11 @@ function App(){const english=useLanguage()==='en';
  const [orderFilter,setOrderFilter]=useState('all'),[checkoutIntent,setCheckoutIntent]=useState(false);
  const source=useData();const isDemo=source.settings.demoMode===true,raw={...source,settings:demoSettings(source.settings),categories:source.categories.filter(c=>!!c.demo===isDemo),offers:isDemo?[]:source.offers.filter(o=>!o.demo),banners:isDemo?[]:source.banners,coupons:source.coupons.filter(c=>!!c.demo===isDemo)};const session=useSession();const user=session.user?raw.customers.find(c=>c.id===session.user.uid)||null:null;const [route,go]=useRoute();const [cart,setCart]=useState(()=>getLocal('aseel-cart',[]));const [fav,setFav]=useState(()=>getLocal('aseel-fav',[]));const [selected,setSelected]=useState(()=>getLocal('aseel-coupon',null));const [drawer,setDrawer]=useState(false),[search,setSearch]=useState(''),[searchTerm,setSearchTerm]=useState(''),[favLimit,setFavLimit]=useState(PAGE_SIZE);const baseSpec=catalogSpec(route,raw.categories,raw.offers,searchTerm),spec=baseSpec&&({...baseSpec,...(isDemo?{categories:[testCategory]}:{})});
  const listing=useCatalogPage(spec,raw.catalogVersion);
+ const homeRows=route==='home'&&listing.busy&&source.homePreview?.version===raw.catalogVersion&&source.homePreview.demo===isDemo?source.homePreview.rows:listing.rows;
  const cartRoute=['cart','checkout','coupons'].includes(route),detailId=route.startsWith('product/')?route.split('/')[1]:null;
  const extra=useProductsByIds([...(cartRoute?cart.map(p=>p.id):[]),...(route==='favorites'?fav.slice(0,favLimit):[]),...(detailId?[detailId]:[])],raw.catalogVersion);
  const reviews=useProductReviews(detailId);
- const data={...raw,products:[...new Map([...listing.rows,...extra.rows].filter(p=>!!p.demo===isDemo).map(p=>[p.id,p])).values()],ratings:reviews.rows};
+ const data={...raw,products:[...new Map([...homeRows,...extra.rows].filter(p=>!!p.demo===isDemo).map(p=>[p.id,p])).values()],ratings:reviews.rows};
  useEffect(()=>{if(session.ready)refreshPush(session.user?.uid,!!session.user).catch(()=>{})},[session.ready,session.user?.uid,english]);
  const [toast,say]=useToastNotifications(raw,user?.id);const [historyBusy,setHistoryBusy]=useState(false);const moreOrders=async()=>{setHistoryBusy(true);try{await loadHistory('orders')}catch(e){say(e.message)}finally{setHistoryBusy(false)}};
  const t=(a,b)=>english?b:a;
@@ -42,9 +43,9 @@ function App(){const english=useLanguage()==='en';
  if(route==='home'){
  const banners=data.banners.filter(b=>b.enabled&&data.offers.some(o=>o.id===b.offerId&&active(o)));
  const blocks={
- banner:banners.length?<BannerCarousel banners={banners} settings={data.settings} go={go}/>:null,
- categories:!childrenOf(data.categories,null).length?<Empty>{tr("لا توجد أقسام منشورة حالياً")}</Empty>:<div className="category-grid">{tr(childrenOf(data.categories,null).map(c=><button className="category" key={c.id} onClick={()=>go('category/'+c.id)}><Photo asset={c.asset} image={c.image}/><strong>{tr(english?c.en||c.name:c.name)}</strong></button>))}</div>,
- products:<Cards products={listing.rows.filter(p=>!!p.demo===isDemo)}/>
+ banner:banners.length?<BannerCarousel banners={banners} settings={data.settings} go={go}/>:!source.homeReady&&!session.error?<div className="hero home-banner-loading" aria-label={tr('جارٍ التحميل...')} role="status"><div className="home-loading-copy"><i/><i/><i/></div><div className="home-loading-shape"/></div>:null,
+ categories:!childrenOf(data.categories,null).length?(!source.homeReady&&!session.error?<div className="category-grid home-loading-categories" aria-label={tr('جارٍ التحميل...')} role="status">{Array.from({length:3},(_,i)=><div key={i} className="category home-placeholder"><i/><i/></div>)}</div>:<Empty>{tr("لا توجد أقسام منشورة حالياً")}</Empty>):<div className="category-grid">{tr(childrenOf(data.categories,null).map(c=><button className="category" key={c.id} onClick={()=>go('category/'+c.id)}><Photo asset={c.asset} image={c.image}/><strong>{tr(english?c.en||c.name:c.name)}</strong></button>))}</div>,
+ products:!homeRows.length&&listing.busy?<div className="product-grid home-loading-products" aria-label={tr('جارٍ تحميل المنتجات...')} role="status">{Array.from({length:6},(_,i)=><div key={i} className="product-card home-placeholder"><i/><i/><i/></div>)}</div>:<Cards products={homeRows.filter(p=>!!p.demo===isDemo)}/>
  };
  content=<>{tr(homeLayout(data.settings.homeLayout).filter(r=>r.enabled).map(r=><React.Fragment key={r.id}>{tr(r.id!=='banner'&&<div className="section-head"><h2>{tr(english?r.titleEn:r.title)}</h2><button className="text-btn" onClick={()=>go(r.id==='categories'?'categories':'category/all')}>{t('عرض الكل','View all')} <ArrowLeft size={16}/></button></div>)}{tr(blocks[r.id])}</React.Fragment>))}</>;
 

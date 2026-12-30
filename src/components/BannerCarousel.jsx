@@ -8,10 +8,10 @@ import {language,tr} from '../i18n';
 // remains contained; darken blending is enabled only for neutral light edges.
 // If an image host does not allow sampling, it still displays normally.
 const edgeCache=new Map();
-function useBannerEdge(url){
+function useBannerEdge(url,ready){
  const [edge,setEdge]=useState(()=>edgeCache.get(url)||null);
  useEffect(()=>{
-  if(!url||edgeCache.has(url)){setEdge(edgeCache.get(url)||null);return}
+  if(!url||!ready||edgeCache.has(url)){setEdge(edgeCache.get(url)||null);return}
   let dead=false;const img=new Image();img.crossOrigin='anonymous';
   img.onload=()=>{let value=null;try{
    const c=document.createElement('canvas');c.width=c.height=20;
@@ -31,14 +31,16 @@ function useBannerEdge(url){
   img.onerror=()=>{edgeCache.set(url,null);if(!dead)setEdge(null)};
   img.src=url;
   return()=>{dead=true;img.onload=img.onerror=null};
- },[url]);return edge;
+ },[url,ready]);return edge;
 }
 function BannerFrame({slide,background=false}){
  const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
- const edge=useBannerEdge(slide.image);
+ const [plain,setPlain]=useState(false);
+ const cors=slide.image?.startsWith('https://res.cloudinary.com/')&&!plain?'anonymous':undefined;
+ const edge=useBannerEdge(slide.image,ready);
  return <div aria-hidden="true" className={'banner-frame'+(background?' banner-frame-back':'')+(ready||failed||!slide.image?' banner-frame-ready':'')+(edge?' banner-light-edge':'')} style={edge?{'--banner-edge':edge}:undefined}>
-  {slide.image&&!failed&&<img className="banner-ambient" src={slide.image} alt="" decoding="async"/>}
-  <div className="banner-photo-safe">{slide.image&&!failed?<img className="photo" alt="" src={slide.image} decoding="async" onLoad={()=>setReady(true)} onError={()=>setFailed(true)}/>:<Photo asset={slide.banner.asset??null}/>}</div>
+  {slide.image&&!failed&&ready&&<img className="banner-ambient" crossOrigin={cors} src={slide.image} alt="" decoding="async" fetchPriority="low"/>}
+  <div className="banner-photo-safe">{slide.image&&!failed?<img className="photo" alt="" crossOrigin={cors} src={slide.image} decoding="async" loading="eager" fetchPriority={background?"low":"high"} onLoad={()=>setReady(true)} onError={()=>{if(cors)setPlain(true);else setFailed(true)}}/>:<Photo asset={slide.banner.asset??null}/>}</div>
  </div>
 }
 
@@ -61,7 +63,7 @@ export default function BannerCarousel({banners,settings,go}){
   const timer=setTimeout(()=>select({key:next.key,previous:slide.key}),BANNER_INTERVAL_MS);
   return()=>clearTimeout(timer)
  },[length,paused,hidden,slide?.key,next?.key]);
- useEffect(()=>{if(length>1&&next?.image){const img=new Image();img.src=next.image}},[length,next?.image]);
+ useEffect(()=>{if(length>1&&next?.image){const img=new Image();if(next.image.startsWith('https://res.cloudinary.com/'))img.crossOrigin='anonymous';img.fetchPriority='low';img.src=next.image}},[length,next?.image]);
  if(!slide)return null;
  const banner=slide.banner,en=language()==='en',Prev=en?ChevronLeft:ChevronRight,Next=en?ChevronRight:ChevronLeft;
  return <section className="hero banner-carousel" role="region" aria-label={tr('عروض الصيدلية')}>

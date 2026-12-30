@@ -447,3 +447,20 @@
 .customer-app .banner-playback button:hover,.customer-app .banner-playback button:focus-visible{background:#ffffff36}
 @media(max-width:560px){.customer-app .banner-playback{gap:4px;margin-top:10px}.customer-app .banner-playback button{width:26px;height:26px;border-radius:6px}.customer-app .banner-playback span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.customer-app .banner-carousel .hero-img .banner-frame{transition:none}}
+
+/* Reserve the existing layout while the first public payload arrives. */
+.customer-app .home-banner-loading{min-height:344px;display:flex;align-items:stretch}
+.home-loading-copy{flex:1;display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:18px;padding:34px 40px}
+.home-loading-copy i{display:block;width:70%;height:20px;border-radius:8px;background:#ffffff18}
+.home-loading-copy i:first-child{width:27%;height:13px}
+.home-loading-copy i:last-child{width:105px;height:34px;background:#ffca0040;border-radius:20px}
+.home-loading-shape{flex:0 0 40%;border-radius:0 42% 42% 0;border-inline-start:5px solid #ffca00;background:#ecf1f8}
+.customer-app[dir="ltr"] .home-loading-shape{border-radius:42% 0 0 42%}
+.customer-app .home-placeholder{pointer-events:none;min-height:125px}
+.home-placeholder i{display:block;width:55%;height:12px;border-radius:6px;background:#cbd9ed80;margin:auto}
+.home-loading-categories .home-placeholder i:first-child{width:64px;height:60px;border-radius:10px;background:#f7faff}
+.home-loading-products .home-placeholder{min-height:255px;padding:16px;display:grid}
+.home-loading-products .home-placeholder i:first-child{width:100%;height:130px;background:#edf1f7}
+.home-loading-products .home-placeholder i:last-child{width:75%}
+@media(max-width:760px){.customer-app .home-banner-loading{min-height:270px}.home-loading-copy{padding:17px 16px}}
+@media(max-width:560px){.customer-app .home-banner-loading{flex-direction:column;min-height:0}.home-loading-shape,.customer-app[dir="ltr"] .home-loading-shape{order:-1;flex:none;height:clamp(210px,65vw,285px);border-inline-start:0;border-block-end:4px solid #ffca00;border-radius:0 0 50% 50% / 0 0 24% 24%}.home-loading-copy{min-height:160px}}
