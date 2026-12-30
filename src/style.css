@@ -66,3 +66,5 @@
 .range-diagnostic-result{border:1px solid #dbe4ee;border-radius:9px;padding:10px;display:grid;gap:6px}
 .range-diagnostic-result p,.range-diagnostic-result .success-line,.range-diagnostic-result .error-line{margin:0;font-size:13px}
 .range-diagnostic-result .error-line svg{vertical-align:middle}
+
+.map-provider-switch{display:flex;gap:6px;margin:8px 0}.map-provider-switch button{background:#e9eff9;border:1px solid #c1d0e7;padding:8px 12px;border-radius:9px;font-size:13px;font-weight:bold}.map-provider-switch button.selected{background:var(--navy);color:#fff;border-color:var(--navy)}.map-provider-settings{padding:10px 0;margin-bottom:10px;border-bottom:1px solid #dbe3f0}.map-provider-settings .notice{font-size:12px;line-height:1.7}

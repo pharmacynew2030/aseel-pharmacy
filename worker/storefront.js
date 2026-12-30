@@ -5,7 +5,7 @@ import {testCategory} from '../functions/demo-mode.js';
 export const HOME_SIZE=6,HOME_TTL_SECONDS=30;
 const select=(row,fields)=>Object.fromEntries(fields.filter(k=>row[k]!==undefined).map(k=>[k,row[k]]));
 const rows=(s,fields)=>s.docs.map(d=>({id:d.id,...select(d.data(),fields)})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-const SETTINGS=['name','nameEn','logo','phone','branch','deliveryReady','radiusKm','deliveryFee','freeThreshold','vipOrders','payments','homeLayout','demoMode'];
+const SETTINGS=['mapProvider','deliveryHours','name','nameEn','logo','phone','branch','deliveryReady','radiusKm','deliveryFee','freeThreshold','vipOrders','payments','homeLayout','demoMode'];
 const CATEGORY=['name','en','parent','image','asset','sort','demo','created','at'];
 const OFFER=['name','nameEn','type','value','enabled','categories','products','start','end','demo','created','at'];
 const BANNER=['title','titleEn','subtitle','subtitleEn','enabled','offerId','image','images','asset','created','at'];

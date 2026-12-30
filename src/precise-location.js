@@ -43,6 +43,12 @@ export function locationAccuracyError(accuracy,point=null,settings=null){
  if(point&&settings&&inRange(point,settings)&&distanceKm(settings.branch,point)+accuracy/1000>settings.radiusKm)return GPS_BOUNDARY;
  return '';
 }
+// A deliberate user confirmation of the visible pin can replace a manual drag.
+export function canConfirmVisiblePin(accuracy,point=null,settings=null){
+ if(!Number.isFinite(accuracy)||accuracy<=GPS_ACCEPT_METRES||accuracy>20)return false;
+ if(point&&settings)return inRange(point,settings)&&distanceKm(settings.branch,point)+accuracy/1000<=settings.radiusKm;
+ return true;
+}
 export function addressSelectionError({point,settings,chosen,mapReady,locating=false,accuracy=null}){
  if(locating)return GPS_PENDING;
  if(!mapReady||!chosen||!settings.deliveryReady)return 'حدد موقع التوصيل على الخريطة أو استخدم تحديد موقعي الحالي';

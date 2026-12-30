@@ -1,3 +1,5 @@
+import {normalizeMapProvider} from './map-provider.js';
+import {normalizeDeliveryHours,deliveryAvailability,HOURS_INVALID} from './delivery-hours.js';
 import {validBannerImages,bannerImageFields,bannerImageList} from './banner-slides.js';
 import {demoSettings,demoProducts,testAddress,testCategory} from './demo-mode.js';
 import {normalizeBarcode,validateIntake} from './product-intake.js';
@@ -33,7 +35,9 @@ function merchantSettings(s){
  const defaultLayout=[{id:'banner',enabled:true,title:'',titleEn:''},{id:'categories',enabled:true,title:'الأقسام الرئيسية',titleEn:'Main categories'},{id:'products',enabled:true,title:'منتجات الصيدلية',titleEn:'Pharmacy products'}];
  const homeLayout=s.homeLayout??defaultLayout;
  demand(Array.isArray(homeLayout)&&homeLayout.length===3&&new Set(homeLayout.map(x=>x.id)).size===3&&homeLayout.every(x=>['banner','categories','products'].includes(x.id)&&bool(x.enabled)&&txt(x.title,100)&&txt(x.titleEn,100)),'راجع إعدادات واجهة العميل');
- return {homeLayout:homeLayout.map(({id,enabled,title,titleEn})=>({id,enabled,title,titleEn})),name:s.name,nameEn:s.nameEn,logo:s.logo||'',phone:s.phone||'',branch:{lat:s.branch.lat,lng:s.branch.lng},deliveryReady:s.deliveryReady,radiusKm:s.radiusKm,deliveryFee:s.deliveryFee,freeThreshold:s.freeThreshold,vipOrders:integer(s.vipOrders,1,10000)?s.vipOrders:5,payments:s.payments.map(p=>({id:p.id,label:p.label,enabled:p.enabled}))};
+ const deliveryHours=normalizeDeliveryHours(s.deliveryHours);demand(deliveryHours,HOURS_INVALID);
+ const mapProvider=normalizeMapProvider(s.mapProvider);demand(mapProvider,'راجع إعدادات مزود الخرائط ومفتاح المتصفح');
+ return {mapProvider,deliveryHours,homeLayout:homeLayout.map(({id,enabled,title,titleEn})=>({id,enabled,title,titleEn})),name:s.name,nameEn:s.nameEn,logo:s.logo||'',phone:s.phone||'',branch:{lat:s.branch.lat,lng:s.branch.lng},deliveryReady:s.deliveryReady,radiusKm:s.radiusKm,deliveryFee:s.deliveryFee,freeThreshold:s.freeThreshold,vipOrders:integer(s.vipOrders,1,10000)?s.vipOrders:5,payments:s.payments.map(p=>({id:p.id,label:p.label,enabled:p.enabled}))};
 }
 function discountFields(x){
  demand(str(x.name,120)&&['percent','fixed'].includes(x.type)&&integer(x.value,1,x.type==='percent'?100:100000000)&&bool(x.enabled),'راجع بيانات الخصم');
@@ -137,6 +141,7 @@ async function submit(req,uid,p){
   if(prior.exists)return {id:prior.id,number:prior.data().number};
   demand(profile.exists&&phone(profile.data().phone)&&str(profile.data().name,100)&&profile.data().email===req.auth.token.email,'أكمل بيانات الحساب أولاً');
   const customer={id:uid,...profile.data()},data=await catalog(t,uid,p.cart),demo=data.settings.demoMode===true,address=demo&&p.addressId===testAddress.id?testAddress:!demo?customer.addresses?.find(a=>a.id===p.addressId):null;demand(address,'اختر موقع التوصيل المحفوظ');
+  demand(inRange(address,data.settings),OUTSIDE);const availability=deliveryAvailability(data.settings.deliveryHours);demand(availability.open,availability.message,'failed-precondition');
   const o=trimOrder({...createOrder({cart:p.cart,user:customer,address,payment:p.payment,data,selected:p.selected,now:Date.now()}),id:ref.id,demo,number:String((seq.data()?.next||100001))});
   if(o.bill.coupon){const cid=o.bill.coupon.id;const uses={...(customer.couponUses||{}),[cid]:(customer.couponUses?.[cid]||0)+1};t.update(doc('customers',uid),{couponUses:uses});t.update(doc('coupons',cid),{usedCount:(data.coupons.find(c=>c.id===cid)?.usedCount||0)+1});}
   t.set(counter,{next:Number(o.number)+1});t.create(ref,o);notice(t,notices,o,'admin','طلب جديد بانتظار المراجعة');notice(t,notices,o,uid,'طلبك تحت المراجعة');return {id:ref.id,number:o.number};

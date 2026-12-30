@@ -764,3 +764,13 @@
 النطاق المحفوظ	Saved delivery radius
 اختبار فقط — لم يتم حفظ أي عنوان أو تعديل موقع الصيدلية.	Test only — no address saved and pharmacy location unchanged.
 كم	km
+
+استقبال الطلبات متوقف حالياً خارج مواعيد التوصيل. يمكنك متابعة التسوق والطلب عند بدء الدوام.	Ordering is closed outside delivery hours. Browse and order when delivery reopens.
+استقبال الطلبات متوقف مؤقتاً. يمكنك متابعة التسوق والمحاولة لاحقاً.	Ordering is temporarily paused. You can browse and try again later.
+راجع مواعيد التوصيل: يجب أن يختلف وقت البداية عن النهاية.	Check delivery hours: opening and closing times must differ.
+نوع الخريطة	Map type
+خريطة الشوارع	Street map
+قمر صناعي	Satellite
+الخريطة البديلة غير متاحة حالياً، تم الرجوع إلى الخريطة الأساسية.	Alternative map unavailable; using the main map.
+الدبوس في المكان الصحيح — تأكيد الموقع	The pin is in the correct place — confirm location
+راجع إعدادات مزود الخرائط ومفتاح المتصفح	Check map provider settings and browser key

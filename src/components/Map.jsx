@@ -1,5 +1,6 @@
 import {tr,useLanguage,language,setLanguage,locale,nameOf} from '../i18n';
 import React,{useEffect,useRef,useState} from 'react';
+import {normalizeMapProvider,tomtomStyle,tomtomRequest} from '../../functions/map-provider';
 import {deliveryCircle} from '../mapGeometry';
 
 const STYLE='https://tiles.openfreemap.org/styles/bright';
@@ -27,19 +28,21 @@ function fitDeliveryRange(map,branch,radius,duration=0){
  const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
  map.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:28,maxZoom:16,duration});
 }
-export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false,accuracy=null,focus=0}){
+export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false,accuracy=null,focus=0,providerSettings}){
  const el=useRef(null),refs=useRef({}),onPick=useRef(onChange),ready=useRef(onReady),latest=useRef({point,branch,radius,fitRange,accuracy,focus});
- const [status,setStatus]=useState('loading'),[attempt,retry]=useState(0);
+ const [status,setStatus]=useState('loading'),[attempt,retry]=useState(0),[mode,setMode]=useState('streets'),[fallback,setFallback]=useState(false);
+ const provider=normalizeMapProvider(providerSettings),key=provider?.provider==='tomtom'?provider.tomtomBrowserKey:'',useTomTom=!!key&&!fallback;
+ useEffect(()=>{setFallback(false);setMode('streets')},[key]);
  onPick.current=onChange;ready.current=onReady;latest.current={point,branch,radius,fitRange,accuracy,focus};
  useEffect(()=>{
   let dead=false,map,marker,failed=false,loaded=false;
   ready.current?.(false);setStatus('loading');
-  const fail=()=>{if(dead||failed)return;failed=true;setStatus('error');ready.current?.(false);};
+  const fail=()=>{if(dead||failed)return;failed=true;ready.current?.(false);if(useTomTom){setFallback(true);setMode('streets');setStatus('loading')}else setStatus('error');};
   const timer=setTimeout(fail,25000);
   load().then(({Map,Marker,NavigationControl,AttributionControl,ScaleControl})=>{
    if(dead||failed)return;
    const p=latest.current.point;
-   map=new Map({container:el.current,style:STYLE,center:[p.lng,p.lat],zoom:16,pitch:0,bearing:0,dragRotate:false,pitchWithRotate:false,attributionControl:false,locale:{'NavigationControl.ZoomIn':'تكبير','NavigationControl.ZoomOut':'تصغير','NavigationControl.ResetBearing':'اتجاه الشمال','AttributionControl.ToggleAttribution':'مصادر الخريطة'}});
+   map=new Map({container:el.current,style:useTomTom?tomtomStyle(mode):STYLE,...(useTomTom?{transformRequest:url=>tomtomRequest(url,key)}:{}),center:[p.lng,p.lat],zoom:16,pitch:0,bearing:0,dragRotate:false,pitchWithRotate:false,attributionControl:false,locale:{'NavigationControl.ZoomIn':'تكبير','NavigationControl.ZoomOut':'تصغير','NavigationControl.ResetBearing':'اتجاه الشمال','AttributionControl.ToggleAttribution':'مصادر الخريطة'}});
    map.touchZoomRotate.disableRotation();
    map.addControl(new NavigationControl({showCompass:false}),'top-right');
    map.addControl(new AttributionControl({compact:true}),'bottom-right');
@@ -50,7 +53,7 @@ export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false
    map.on('load',()=>{
     if(dead||failed)return;
     try{
-     preferLocalNames(map);
+     if(!useTomTom)preferLocalNames(map);
      const {point:p,branch,radius,fitRange,accuracy,focus}=latest.current;
      map.addSource('aseel-delivery-range',{type:'geojson',data:deliveryCircle(branch,Number(radius))});
      const before=(map.getStyle().layers||[]).find(l=>l.type==='symbol')?.id;
@@ -74,7 +77,7 @@ export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false
    });
   }).catch(fail);
   return()=>{dead=true;clearTimeout(timer);marker?.remove();map?.remove();refs.current={}};
- },[attempt]);
+ },[attempt,useTomTom,key,mode]);
  useEffect(()=>{
   const {map,marker}=refs.current;
   if(map&&marker){
@@ -90,7 +93,7 @@ export function DeliveryMap({point,branch,radius,onChange,onReady,fitRange=false
    if(fitRange&&refs.current.lastRadius!==radius){fitDeliveryRange(map,branch,radius,250);refs.current.lastRadius=radius;}
   }
  },[point.lat,point.lng,branch?.lat,branch?.lng,radius,fitRange,accuracy,focus]);
- return <><div className="delivery-map-shell">
+ return <>{key&&<div className="map-provider-switch" role="group" aria-label={tr("نوع الخريطة")}><button type="button" aria-pressed={useTomTom&&mode==="streets"} className={useTomTom&&mode==="streets"?"selected":""} onClick={()=>{setFallback(false);setMode("streets");retry(n=>n+1)}}>{tr("خريطة الشوارع")}</button><button type="button" aria-pressed={useTomTom&&mode==="satellite"} className={useTomTom&&mode==="satellite"?"selected":""} onClick={()=>{setFallback(false);setMode("satellite");retry(n=>n+1)}}>{tr("قمر صناعي")}</button></div>}{fallback&&<p className="map-hint" role="status">{tr("الخريطة البديلة غير متاحة حالياً، تم الرجوع إلى الخريطة الأساسية.")}</p>}<div className="delivery-map-shell">
   <div ref={el} dir="ltr" className="google-map" aria-label={tr("خريطة تحديد الموقع")} style={{height:330,borderRadius:12,background:'#f2f4f7'}}/>
   {tr(status==='loading'&&<div className="map-loading" role="status">{tr("جاري تحميل الخريطة…")}</div>)}
   {tr(status==='error'&&<div className="map-loading" role="alert"><p>{tr("تعذر تحميل الخريطة، تحقق من الاتصال بالإنترنت وحاول مرة أخرى.")}</p><button type="button" className="btn secondary" onClick={()=>retry(i=>i+1)}>{tr("إعادة المحاولة")}</button></div>)}

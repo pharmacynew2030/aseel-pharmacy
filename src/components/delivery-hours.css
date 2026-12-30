@@ -1,0 +1,11 @@
+.delivery-status{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:12px;border:1px solid #b5e3c9;background:#eaf8f0;color:#125b38;flex-wrap:wrap;margin-bottom:12px;font-size:13px;line-height:1.5}
+.delivery-status-closed{background:#fff6da;color:#835b13;border-color:#f1d792}
+.delivery-status-compact{margin:0 auto 10px;max-width:1502px}
+.delivery-status-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffffffa8;flex-shrink:0}
+.delivery-status-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.delivery-status-text strong{font-size:13px}.delivery-status-text small{color:inherit;font-size:12px}
+.delivery-hours-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 9px;border:1px solid currentColor;border-radius:18px;font-size:12px;font-weight:bold;white-space:nowrap}
+.delivery-hours-list{flex:0 0 100%;border-top:1px solid #00000015;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px 14px;padding-top:8px;font-size:12px}.delivery-hours-list>div{display:flex;justify-content:space-between;gap:8px}
+.delivery-hours-editor h2{display:flex;align-items:center;gap:8px}.delivery-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:12px 0}.delivery-day{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;background:#f6f8fc;border-radius:9px;padding:8px;border:1px solid #dbe3f0}.delivery-day>.radio{grid-column:1/-1}.delivery-day label{margin:3px 0;font-size:12px}.delivery-day input[type=time]{min-width:0;padding:6px}.delivery-hours-editor>.btn{margin-bottom:8px}
+@media(max-width:560px){.delivery-status{font-size:12px;padding:8px;gap:6px}.delivery-status-icon{width:30px;height:30px}.delivery-hours-link{font-size:11px;padding:4px 6px}.delivery-status-text small{font-size:11px}.delivery-days{grid-template-columns:1fr 1fr}}
+@media(max-width:360px){.delivery-days{grid-template-columns:1fr}}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createService} from '../functions/service.js';
+import {defaultDeliveryHours} from '../functions/delivery-hours.js';
 import {demoProducts,testAddress} from '../functions/demo-mode.js';
 const copy=x=>structuredClone(x);
 function memoryDb(){
@@ -26,6 +27,7 @@ test('Three demo orders: delivered and reviewed, revision approved, cancelled; t
  await owner('setDemoMode',{enabled:true});
  assert.equal([...db.docs].filter(([k,v])=>k.startsWith('products/')&&v.visible&&v.demo).length,6);
  assert.equal(db.docs.get('settings/main').deliveryReady,false);
+ db.docs.set('settings/main',{...db.docs.get('settings/main'),deliveryHours:{...defaultDeliveryHours(),enabled:false}});
  await client('profile',{name:'Test customer',phone:'+966500000001'});
  const submit=(requestId,cart)=>client('submit',{requestId,cart,addressId:testAddress.id,payment:'cash'});
  const cart=[{id:demoProducts[0].id,qty:1},{id:demoProducts[1].id,qty:1}];
@@ -112,4 +114,27 @@ test('Delivery geofence rejects NEW and EDITED out-of-range addresses before wri
  db.docs.set('settings/main',{...settings,branch:{lat:26.6,lng:43.9}});
  await assert.rejects(customer('submit',{cart:[{id:'test-product',qty:1}],requestId:'attempt',addressId:'home',payment:'cash'}),e=>e.message===exact);
  assert(![...db.docs.keys()].some(k=>k.startsWith('orders/')));
+});
+
+test('Delivery schedule blocks new requests on the server without consuming coupons or creating histories; existing orders remain accessible',async()=>{
+ const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true});
+ db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
+ const owner=(action,p={})=>svc.api({auth:{uid:'owner'},data:{action,...p}});
+ const client=(action,p={})=>svc.api({auth:{uid:'schedule-customer',token:{email:'schedule@test.invalid',firebase:{sign_in_provider:'password'}}},data:{action,...p}});
+ await owner('setDemoMode',{enabled:true});
+ await client('profile',{name:'Schedule test',phone:'+966500000005'});
+ const hours=defaultDeliveryHours();hours.days.forEach(d=>d.open=false);
+ const settings=db.docs.get('settings/main');
+ db.docs.set('settings/main',{...settings,deliveryHours:hours});
+ const cart=[{id:demoProducts[0].id,qty:1}],submit=requestId=>client('submit',{requestId,cart,addressId:testAddress.id,payment:'cash'});
+ const before=structuredClone([...db.docs]);
+ await assert.rejects(submit('closed'),/خارج مواعيد التوصيل/);
+ assert.deepEqual([...db.docs],before);
+ db.docs.set('settings/main',{...settings,deliveryHours:{...hours,enabled:false}});
+ const order=await submit('open');
+ db.docs.set('settings/main',{...settings,deliveryHours:{...hours,paused:true}});
+ await assert.rejects(submit('paused'),/متوقف مؤقتاً/);
+ assert.equal((await submit('open')).id,order.id); // idempotent retry
+ await owner('transition',{orderId:order.id,next:'accepted'});
+ assert.equal(db.docs.get('orders/'+order.id).status,'accepted');
 });
