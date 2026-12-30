@@ -271,3 +271,68 @@ test('Retirement does not delete a changed product or its occupied category, and
  assert.equal(result.products,0);assert.equal(result.skippedProducts,1);
  assert(db.docs.has('products/'+id));assert(db.docs.has('categories/'+category));
 });
+
+test('Approved bilingual catalog contains the exact three-level structure and corrected brands',async()=>{
+ const {categoryRows,isCategoryArtwork}=await import('../functions/category-catalog.js');
+ const {childrenOf,descendantIds}=await import('../functions/domain.js');
+ const {statSync}=await import('node:fs');
+ const rows=categoryRows(),roots=childrenOf(rows,null);
+ assert.equal(rows.length,79);
+ assert.equal(new Set(rows.map(r=>r.id)).size,79);
+ assert.deepEqual(roots.map(r=>r.name),['الأدوية اللاوصفية','العناية بالطفل والأم','الفيتامينات والمكملات','العناية التجميلية','العناية الشخصية','العناية النسائية','العناية الرجالية','العناية بالشعر','العناية بالفم والأسنان','العناية بكبار السن','الأجهزة والمستلزمات الطبية']);
+ assert.deepEqual(roots.map(r=>childrenOf(rows,r.id).length),[0,2,8,4,5,4,3,4,5,2,6]);
+ const milk=childrenOf(rows,'aseel-cat-baby-milk'),diapers=childrenOf(rows,'aseel-cat-baby-diapers');
+ assert.deepEqual(milk.map(r=>r.name),['سيميلاك','إيزيلاك','هيومانا','بيدياشور','رونالاك','توبراميل','إس-26','سيريلاك','نان','بريمالاك','بيبيلاك','أبتاميل','بايوميل','نيورالاك (المراعي)','فابي ميلك','بليميل','نيدو','سويسلاك','نوفالاك']);
+ assert.deepEqual(diapers.map(r=>r.name),['فاين','بامبي','تيمو','هجيز','بامبرز','بيبي جوي']);
+ assert.equal(milk.find(r=>r.name==='إيزيلاك').en,'Isilac');
+ assert.equal(milk.find(r=>r.name==='توبراميل').en,'Tobramil');
+ assert.equal(diapers.find(r=>r.name==='بامبي').en,'Bambi');
+ assert.equal(descendantIds(rows,'aseel-cat-baby').size,28);
+ assert(rows.every(r=>r.en&&r.name&&(!r.parent||rows.some(p=>p.id===r.parent))));
+ for(const r of rows){
+  assert(!r.parent||r.image==='');
+  if(!r.parent){assert(isCategoryArtwork(r.image));assert(statSync(new URL('../public'+new URL(r.image).pathname,import.meta.url)).size<50000)}
+ }
+ assert(!isCategoryArtwork('https://untrusted.example/otc.webp'));
+ assert(!isCategoryArtwork(roots[0].image+'?x=1'));
+});
+
+test('Category installation adds real categories only once, preserving products, offers, banners and later owner edits',async()=>{
+ const {categoryRows,installCategoryCatalog}=await import('../functions/category-catalog.js');
+ const db=memoryDb(),increment=x=>({$inc:x});
+ const banner={id:'banner',images:['one','two'],offerId:'offer'},offer={id:'offer',products:['deleted-demo'],enabled:true};
+ db.docs.set('banners/banner',banner);db.docs.set('offers/offer',offer);
+ db.docs.set('catalogMeta/main',{version:7,demoRetirement:{done:true}});
+ const first=await installCategoryCatalog(db,increment);
+ assert.equal(first.inserted,79);assert.equal(first.roots,11);
+ assert.equal(db.docs.get('catalogMeta/main').version,8);
+ assert.deepEqual(db.docs.get('catalogMeta/main').demoRetirement,{done:true});
+ for(const r of categoryRows())assert.deepEqual(db.docs.get('categories/'+r.id),r);
+ const edited={...db.docs.get('categories/aseel-cat-otc'),name:'اسم عدله المدير'};
+ db.docs.set('categories/aseel-cat-otc',edited);
+ db.docs.delete('categories/aseel-cat-baby-milk-isilac');
+ assert.deepEqual(await installCategoryCatalog(db,increment),first);
+ assert.deepEqual(db.docs.get('categories/aseel-cat-otc'),edited);
+ assert.equal(db.docs.has('categories/aseel-cat-baby-milk-isilac'),false);
+ assert.deepEqual(db.docs.get('banners/banner'),banner);
+ assert.deepEqual(db.docs.get('offers/offer'),offer);
+ assert.equal([...db.docs.keys()].filter(k=>k.startsWith('products/')).length,0);
+ assert.equal(db.docs.get('catalogMeta/main').version,8);
+ const conflict=memoryDb();conflict.docs.set('categories/aseel-cat-otc',{name:'Existing category',parent:null,en:'Existing'});
+ await assert.rejects(installCategoryCatalog(conflict,increment),/conflicts/);
+ assert.equal(conflict.docs.size,1);
+});
+
+test('Admin can edit approved category art and replace it with uploaded art; foreign image URLs are rejected',async()=>{
+ const {categoryRows,installCategoryCatalog}=await import('../functions/category-catalog.js');
+ const db=memoryDb(),increment=x=>({$inc:x}),trusted='https://res.cloudinary.com/test/image/upload/';
+ db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
+ await installCategoryCatalog(db,increment);
+ const root=categoryRows()[0],svc=createService({db,auth:{},HttpsError,increment,validImage:x=>x.startsWith(trusted)});
+ const save=value=>svc.api({auth:{uid:'owner'},data:{action:'catalogChanges',changes:[{collection:'categories',id:root.id,value}]}});
+ await save({...root,name:'الأدوية بدون وصفة'});
+ assert.equal(db.docs.get('categories/'+root.id).image,root.image);
+ await save({...root,image:trusted+'new.webp'});
+ assert.equal(db.docs.get('categories/'+root.id).image,trusted+'new.webp');
+ await assert.rejects(save({...root,image:'https://evil.example/otc.webp'}),/راجع بيانات القسم/);
+});

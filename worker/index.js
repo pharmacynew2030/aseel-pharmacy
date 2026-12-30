@@ -1,6 +1,7 @@
 import {loadStorefront,cachedStorefront,evictStorefront} from './storefront.js';
 import {createPush} from './web-push.js';
-import {createService,retireDemoCatalog} from '../functions/service.js';
+import {createService} from '../functions/service.js';
+import {installCategoryCatalog} from '../functions/category-catalog.js';
 import {firestore,increment} from './firestore.js';
 import {googleCredentials,HttpsError} from './google-auth.js';
 const error=(code,message)=>{throw new HttpsError(code,message)};
@@ -42,7 +43,7 @@ async function upload(req,env,fetcher){
 }
 // Dependency injection only in tests; deployment uses Google OAuth and real Firestore.
 export function createWorker(deps={}){
- let retirementDone=false;
+ let categoriesInstalled=false;
  const build=(env,ctx)=>{
   const g=deps.google||googleCredentials(env,deps.fetcher);
   const db=firestore({project:g.project,accessToken:g.accessToken,base:deps.firestoreBase,fetcher:deps.fetcher});
@@ -63,7 +64,7 @@ export function createWorker(deps={}){
    if(origin&&!cors['Access-Control-Allow-Origin'])return reply({error:{message:'Origin not allowed'}},403);
    const path=new URL(req.url).pathname;
    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'3600'}});
-   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.18',webPush:true,configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&imageConfig(env).cloud&&imageConfig(env).apiKey&&imageConfig(env).secret),imageService:!imageConfig(env).cloud?'invalid-cloud-name':!imageConfig(env).apiKey||!imageConfig(env).secret?'missing-credentials':'configured'});
+   if(path==='/health'&&req.method==='GET')return reply({service:'aseel-api',version:'0.6.19',webPush:true,configured:!!(env.FIREBASE_SERVICE_ACCOUNT&&imageConfig(env).cloud&&imageConfig(env).apiKey&&imageConfig(env).secret),imageService:!imageConfig(env).cloud?'invalid-cloud-name':!imageConfig(env).apiKey||!imageConfig(env).secret?'missing-credentials':'configured'});
    const homeCache=deps.storefrontCache??globalThis.caches?.default;
    if(path==='/storefront'&&req.method==='GET'){
     try{
@@ -86,7 +87,7 @@ export function createWorker(deps={}){
   async scheduled(_event,env,ctx){
    const {g,db,service}=build(env,ctx);
    ctx.waitUntil(service.expireOrders());
-   if(g.project==='aseel-pharmacy'&&!retirementDone)ctx.waitUntil(retireDemoCatalog(db,increment).then(async result=>{retirementDone=result.done;if(result.done)await evictStorefront(deps.storefrontCache??globalThis.caches?.default,'https://aseel-pharmacy.pharmacynew2030.workers.dev')}));
+   if(g.project==='aseel-pharmacy'&&!categoriesInstalled)ctx.waitUntil(installCategoryCatalog(db,increment).then(async result=>{categoriesInstalled=result.done;if(result.done)await evictStorefront(deps.storefrontCache??globalThis.caches?.default,'https://aseel-pharmacy.pharmacynew2030.workers.dev')}));
   }
  };
 }

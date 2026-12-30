@@ -1,3 +1,4 @@
+import {isCategoryArtwork} from './category-catalog.js';
 import {normalizeMapProvider} from './map-provider.js';
 import {normalizeDeliveryHours,deliveryAvailability,HOURS_INVALID} from './delivery-hours.js';
 import {validBannerImages,bannerImageFields,bannerImageList} from './banner-slides.js';
@@ -102,7 +103,7 @@ function catalogValue(c,x,id){
   return {id,name:x.name.trim(),en:x.en.trim(),price:x.price,category:x.category,visible:x.visible,image:x.image||'',images:[...new Set(x.images||[])],description:x.description||'',descriptionEn:x.descriptionEn||'',brand:x.brand||'',barcode,asset:null,searchKeys:searchKeys(x)};
  }
  if(c==='categories'){
-  demand(str(x.name,100)&&str(x.en,100)&&(x.parent===null||safeId(x.parent))&&x.parent!==id&&image(x.image),'راجع بيانات القسم');
+  demand(str(x.name,100)&&str(x.en,100)&&(x.parent===null||safeId(x.parent))&&x.parent!==id&&(image(x.image)||isCategoryArtwork(x.image)),'راجع بيانات القسم');
   return {id,name:x.name,en:x.en,parent:x.parent,image:x.parent? '':x.image||'',sort:integer(x.sort)?x.sort:0,asset:null};
  }
  if(c==='offers')return {id,...discountFields(x)};
