@@ -19,7 +19,7 @@ export function calculate(cart,data,user=null,selected=null,now=Date.now(),reser
  const applicable=visibleCoupons.filter(c=>(reserved===null||c.id===reserved)&&(!c.maxUses||(c.usedCount||0)-(reserved===c.id?1:0)<c.maxUses)&&(!c.maxPerCustomer||(user?.couponUses?.[c.id]||0)-(reserved===c.id?1:0)<c.maxPerCustomer)&&net>=c.min&&lines.some(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories))).map(c=>({...c,amount:discount(c,lines.filter(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories)).reduce((a,b)=>a+b.net,0))})).filter(c=>c.amount>0).sort((a,b)=>b.amount-a.amount||a.id.localeCompare(b.id));
  const coupon=applicable.find(c=>c.id===selected)||applicable[0]||null;
  const shipping=lines.length&&net<data.settings.freeThreshold?data.settings.deliveryFee:0;
- return {lines,subtotal,offerDiscount,net,visibleCoupons,applicable,coupon,couponDiscount:coupon?.amount||0,shipping,total:net-(coupon?.amount||0)+shipping,remaining:Math.max(0,data.settings.freeThreshold-net)};
+ return {lines,subtotal,offerDiscount,net,visibleCoupons,applicable,coupon,couponDiscount:coupon?.amount||0,shipping,total:net-(coupon?.amount||0)+shipping,remaining:shipping>0?Math.max(0,data.settings.freeThreshold-net):0};
 }
 export function addItem(cart,productId,qty){if(!validQuantity(qty))throw Error('كمية غير صالحة');const old=cart.find(x=>x.id===productId);if(old){const n=old.qty+qty;if(!validQuantity(n))throw Error('الكمية كبيرة');return cart.map(x=>x.id===productId?{...x,qty:n}:x);}return [...cart,{id:productId,qty}];}
 export function createOrder({cart,user,address,payment,data,selected,now=Date.now()}){

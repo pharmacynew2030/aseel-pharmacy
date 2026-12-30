@@ -28,9 +28,11 @@ const getAll=(t,refs)=>refs.length?t.getAll(...refs):Promise.resolve([]);
 const clean=o=>JSON.parse(JSON.stringify(o));
 function snapRows(s){return s.docs.map(d=>({id:d.id,...d.data()}))}
 function point(x){return x&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180}
-function merchantSettings(s){
+function merchantSettings(s,allowUnconfigured=false){
  demand(s&&str(s.name,120)&&str(s.nameEn,120)&&image(s.logo)&&(!s.phone||phone(s.phone)),'راجع الاسم والشعار ورقم التواصل');
- demand(point(s.branch)&&(!s.deliveryReady||s.branch.lat!==0||s.branch.lng!==0)&&bool(s.deliveryReady)&&Number.isFinite(s.radiusKm)&&s.radiusKm>0&&s.radiusKm<=200&&integer(s.deliveryFee)&&integer(s.freeThreshold),'راجع موقع التوصيل والرسوم');
+ demand(point(s.branch)&&bool(s.deliveryReady)&&((s.branch.lat!==0||s.branch.lng!==0)||(allowUnconfigured&&!s.deliveryReady)),'حدد موقع الصيدلية على الخريطة أولاً');
+ demand(Number.isFinite(s.radiusKm)&&s.radiusKm>0&&s.radiusKm<=200,'نطاق التوصيل يجب أن يكون أكبر من صفر وحتى 200 كم');
+ demand(integer(s.deliveryFee)&&integer(s.freeThreshold),'رسوم التوصيل والحد المجاني يجب أن يكونا صفراً أو أكثر');
  demand(Array.isArray(s.payments)&&s.payments.length>0&&s.payments.length<=12&&new Set(s.payments.map(p=>p.id)).size===s.payments.length&&s.payments.every(p=>safeId(p.id)&&str(p.label,150)&&bool(p.enabled)),'راجع طرق الدفع');
  const defaultLayout=[{id:'banner',enabled:true,title:'',titleEn:''},{id:'categories',enabled:true,title:'الأقسام الرئيسية',titleEn:'Main categories'},{id:'products',enabled:true,title:'منتجات الصيدلية',titleEn:'Pharmacy products'}];
  const homeLayout=s.homeLayout??defaultLayout;
@@ -237,7 +239,7 @@ async function setDemoMode(uid,enabled){
  await db.runTransaction(async t=>{
   const ref=doc('settings','main'),s=await t.get(ref);
   const couponRef=doc('coupons','aseel-test-coupon'),couponOld=await t.get(couponRef);
-  if(s.exists)t.update(ref,{demoMode:enabled});else t.create(ref,{...merchantSettings({name:'صيدلية أسيل الدواء الطبية',nameEn:'ASEEL ALDAWAA MEDICAL PHARMACY',logo:'',phone:'',branch:{lat:0,lng:0},deliveryReady:false,radiusKm:5,deliveryFee:0,freeThreshold:10000,payments:[{id:'cash',label:'الدفع عند الاستلام',enabled:true},{id:'card',label:'الدفع بالبطاقة البنكية عند التوصيل',enabled:true}]}),demoMode:enabled});
+  if(s.exists)t.update(ref,{demoMode:enabled});else t.create(ref,{...merchantSettings({name:'صيدلية أسيل الدواء الطبية',nameEn:'ASEEL ALDAWAA MEDICAL PHARMACY',logo:'',phone:'',branch:{lat:0,lng:0},deliveryReady:false,radiusKm:5,deliveryFee:0,freeThreshold:10000,payments:[{id:'cash',label:'الدفع عند الاستلام',enabled:true},{id:'card',label:'الدفع بالبطاقة البنكية عند التوصيل',enabled:true}]},true),demoMode:enabled});
   t.set(doc('categories',testCategory),{id:testCategory,name:'منتجات اختبار',en:'Demo products',parent:null,image:'',demo:true});
   for(const p of demoProducts)t.set(doc('products',p.id),{...p,visible:enabled,searchKeys:searchKeys(p)},{merge:true});
   t.set(couponRef,{id:'aseel-test-coupon',name:'كوبون تجريبي 10%',nameEn:'Demo 10% coupon',demo:true,type:'percent',value:10,min:0,phone:'',customerId:'',enabled,maxUses:0,maxPerCustomer:0,usedCount:couponOld.data()?.usedCount||0,products:demoProducts.map(p=>p.id),categories:[],start:'',end:''});

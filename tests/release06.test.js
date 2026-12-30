@@ -171,3 +171,50 @@ test('Delivered real order preserves Arabic and English comments, product rating
  await assert.rejects(review());
  assert.equal([...db.docs.keys()].filter(k=>k.startsWith('ratings/')).length,2);
 });
+
+test('Admin saves zero delivery fee and a configurable free threshold; invalid location and fees report separately',async()=>{
+ const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true});
+ db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
+ const owner=(action,p={})=>svc.api({auth:{uid:'owner'},data:{action,...p}});
+ await owner('setDemoMode',{enabled:true});
+ const base={...db.docs.get('settings/main'),branch:{lat:26.3,lng:43.9},deliveryReady:true,radiusKm:5,deliveryFee:0,freeThreshold:10000};
+ const save=value=>owner('catalogChanges',{changes:[{collection:'settings',id:'main',value}]});
+ await assert.rejects(save({...base,branch:{lat:0,lng:0},deliveryReady:false}),/حدد موقع الصيدلية/);
+ await assert.rejects(save({...base,radiusKm:1000}),/نطاق التوصيل/);
+ await assert.rejects(save({...base,deliveryFee:-1}),/رسوم التوصيل/);
+ await save(base);
+ assert.equal(db.docs.get('settings/main').deliveryFee,0);
+ assert.equal(db.docs.get('settings/main').freeThreshold,10000);
+ const client=(action,p={})=>svc.api({auth:{uid:'customer',token:{email:'test@example.invalid',firebase:{sign_in_provider:'password'}}},data:{action,...p}});
+ await client('profile',{name:'Test customer',phone:'+966500000001'});
+ const submit=async(requestId,qty)=>{const {id}=await client('submit',{requestId,cart:[{id:demoProducts[0].id,qty}],addressId:testAddress.id,payment:'cash'});return db.docs.get('orders/'+id).bill};
+ assert.equal((await submit('free-1',1)).shipping,0);
+ assert.equal((await submit('free-2',1)).remaining,0);
+ await save({...base,deliveryFee:1000});
+ assert.equal((await submit('paid',1)).shipping,1000);
+ assert.equal((await submit('above',3)).shipping,0);
+ await save({...base,deliveryFee:1000,freeThreshold:0});
+ assert.equal((await submit('zero-threshold',1)).shipping,0);
+});
+
+test('Delivery calculation is consistent on client and server at 99.99, 100 and above, including free-for-all',async()=>{
+ for(const path of ['../src/domain.js','../functions/domain.js']){
+  const {calculate}=await import(path);
+  const data={products:[{id:'p',price:9999,visible:true}],categories:[],offers:[],coupons:[],settings:{deliveryFee:1000,freeThreshold:10000}};
+  const cart=[{id:'p',qty:1}];
+  assert.equal(calculate(cart,data).shipping,1000);
+  assert.equal(calculate(cart,data).remaining,1);
+  data.products[0].price=10000;
+  assert.equal(calculate(cart,data).shipping,0);
+  assert.equal(calculate(cart,data).remaining,0);
+  data.products[0].price=10001;
+  assert.equal(calculate(cart,data).shipping,0);
+  data.products[0].price=500;
+  data.settings.deliveryFee=0;
+  assert.equal(calculate(cart,data).shipping,0);
+  assert.equal(calculate(cart,data).remaining,0);
+  data.settings.deliveryFee=1000;data.settings.freeThreshold=0;
+  assert.equal(calculate(cart,data).shipping,0);
+  assert.equal(calculate(cart,data).remaining,0);
+ }
+});
