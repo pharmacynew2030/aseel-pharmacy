@@ -38,7 +38,11 @@ test('Three demo orders: delivered and reviewed, revision approved, cancelled; t
  assert.equal(db.docs.get('coupons/aseel-test-coupon').usedCount,1);
  await assert.rejects(readonly('transition',{orderId:first.id,next:'accepted'}),/صلاحية/);
  for(const next of ['accepted','delivery','delivered'])await owner('transition',{orderId:first.id,next});
- await client('review',{orderId:first.id,service:5,items:cart.map(x=>({id:x.id,stars:5,comment:''})),comment:''});
+ const reviewItems=cart.map((x,i)=>({id:x.id,stars:5-i,comment:i?'Great product':'منتج ممتاز'}));
+ const reviewComment='توصيل سريع وتعامل ممتاز';
+ await client('review',{orderId:first.id,service:5,items:reviewItems,comment:reviewComment});
+ assert.equal(db.docs.get('orders/'+first.id).review.comment,reviewComment);
+ assert.deepEqual(db.docs.get('orders/'+first.id).review.items,reviewItems);
  assert.equal(db.docs.get('orders/'+first.id).status,'delivered');
  assert.equal([...db.docs.keys()].filter(k=>k.startsWith('ratings/')).length,0);
  const second=await submit('2',cart);
@@ -137,4 +141,33 @@ test('Delivery schedule blocks new requests on the server without consuming coup
  assert.equal((await submit('open')).id,order.id); // idempotent retry
  await owner('transition',{orderId:order.id,next:'accepted'});
  assert.equal(db.docs.get('orders/'+order.id).status,'accepted');
+});
+
+
+test('Delivered real order preserves Arabic and English comments, product ratings and admin notice; rejects invalid and duplicate reviews',async()=>{
+ const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true});
+ const order={id:'order-1',number:1,userId:'customer',status:'delivered',demo:false,lines:[{id:'p1',name:'Product 1'},{id:'p2',name:'Product 2'}],bill:{total:0},history:[]};
+ db.docs.set('orders/order-1',order);
+ db.docs.set('products/p1',{id:'p1',ratingCount:0,ratingSum:0});
+ db.docs.set('products/p2',{id:'p2',ratingCount:0,ratingSum:0});
+ const items=[{id:'p1',stars:5,comment:'منتج ممتاز، شكراً'},{id:'p2',stars:3,comment:'Good product, thank you.'}];
+ const comment='التوصيل ممتاز\nExcellent service!';
+ const review=(uid='customer',extra={})=>svc.api({auth:{uid},data:{action:'review',orderId:order.id,service:4,items,comment,...extra}});
+ await assert.rejects(review('other'),e=>e.code==='permission-denied');
+ await assert.rejects(review('customer',{comment:'x'.repeat(2001)}));
+ await assert.rejects(review('customer',{items:[{...items[0],comment:'x'.repeat(1001)},items[1]]}));
+ assert.equal(db.docs.get('orders/order-1').review,undefined);
+ await review();
+ const saved=db.docs.get('orders/order-1').review;
+ assert.equal(saved.comment,comment);
+ assert.deepEqual(saved.items,items);
+ assert.equal(saved.service,4);
+ const ratings=[...db.docs].filter(([k])=>k.startsWith('ratings/')).map(([,v])=>({id:v.productId,stars:v.stars,comment:v.comment}));
+ assert.deepEqual(ratings,items);
+ assert.equal(db.docs.get('products/p1').ratingSum,5);
+ assert.equal(db.docs.get('products/p1').ratingCount,1);
+ assert.equal(db.docs.get('products/p2').ratingSum,3);
+ assert([...db.docs].some(([k,v])=>k.startsWith('notifications/')&&v.recipient==='admin'&&v.orderId===order.id));
+ await assert.rejects(review());
+ assert.equal([...db.docs.keys()].filter(k=>k.startsWith('ratings/')).length,2);
 });

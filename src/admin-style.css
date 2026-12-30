@@ -22,7 +22,7 @@
 .admin-app .btn.secondary{background:#edf3ff;border-color:#577cba;color:#0c3266}
 .admin-app .btn.whatsapp{background:#e0f7e4;border-color:#168044;color:#07602b}
 .admin-app .btn.danger{background:#ffecec;border-color:#dc575c;color:#a7212b}
-.admin-app .btn:hover:not(:disabled){filter:none;box-shadow:0 2px 8px #102b5230;transform:translateY(-1px)}
+.admin-app .btn:hover:not(:disabled){filter:none;box-shadow:0 2px 8px #102b5230}
 .admin-app .btn:disabled{opacity:1;background:#eef1f6;color:#56657a;border:1.5px solid #b6c1d1;box-shadow:none;cursor:not-allowed;transform:none}
 .admin-app button:focus-visible,.admin-app a:focus-visible,.admin-app input:focus-visible,.admin-app select:focus-visible,.admin-app textarea:focus-visible{outline:3px solid #1f67be;outline-offset:2px}
 .admin-app .panel .icon{border:1px solid #9db6df;background:#edf3ff;color:#103b72;min-width:35px;min-height:35px;margin:2px}

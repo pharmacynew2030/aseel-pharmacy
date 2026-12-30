@@ -69,3 +69,7 @@
 
 .map-provider-switch{display:flex;gap:6px;margin:8px 0}.map-provider-switch button{background:#e9eff9;border:1px solid #c1d0e7;padding:8px 12px;border-radius:9px;font-size:13px;font-weight:bold}.map-provider-switch button.selected{background:var(--navy);color:#fff;border-color:var(--navy)}.map-provider-settings{padding:10px 0;margin-bottom:10px;border-bottom:1px solid #dbe3f0}.map-provider-settings .notice{font-size:12px;line-height:1.7}
 .map-detail-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;color:#526477;font-size:12px}.map-detail-header>div{display:flex;gap:6px;flex-wrap:wrap}.map-detail-header button{border:1px solid #c1d0e7;background:#edf3fb;color:#20385c;font-size:12px;padding:8px 10px;border-radius:8px;font-weight:700}.map-detail-header button:disabled{opacity:.5}
+
+/* Keep touch taps responsive without disabling page pinch zoom. */
+button,a{touch-action:manipulation}
+.review-item p,.review-comment{white-space:pre-wrap;overflow-wrap:anywhere}
