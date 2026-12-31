@@ -800,3 +800,11 @@
 يمكن إعادة المحاولة بدون تكرار الأصناف المحفوظة	Retry without duplicating saved products
 اختر ملف دفعة أصغر من 25 ميجابايت	Choose a batch file under 25 MB
 ملف دفعة غير صالح؛ الحد الأقصى 250 منتجاً	Invalid batch; maximum 250 products
+نفدت الكمية	Out of stock
+غير متوفر	Unavailable
+غير متوفر للطلب حالياً	Currently unavailable to order
+يبقى المنتج ظاهراً في المتجر، مع إيقاف إمكانية طلبه.	Keep the product visible in the store while disabling ordering.
+بعض المنتجات نفدت كميتها. راجع السلة.	Some products are out of stock. Please review your cart.
+لا توجد أصناف متاحة في السلة	No available products in your cart
+العودة إلى السلة	Back to cart
+اختر تقييمك للطلب ولكل منتج لإرسال التقييم.	Choose a rating for the order and each product to submit your review.

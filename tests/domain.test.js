@@ -14,3 +14,25 @@ test('recursive categories',()=>assert(descendantIds(d().categories,'baby').has(
 import {normalizePhone,normalizeSearch,searchKeys} from '../src/catalog-keys.js';
 test('Saudi phones are canonical without SMS including Arabic digits',()=>{for(const p of ['0501234567','501234567','+966501234567','00966501234567','٠٥٠١٢٣٤٥٦٧'])assert.equal(normalizePhone(p),'+966501234567');assert.throws(()=>normalizePhone('123'))});
 test('search supports Arabic normalization, English words and brand prefixes',()=>{const keys=searchKeys({name:'أبتاميل حليب أطفال',en:'Aptamil Baby Milk',brand:'Nutricia'});for(const q of ['ابتام','حليب اط','baby m','nutri','apt'])assert(keys.includes(normalizeSearch(q)));assert(!keys.includes('unrelated'))});
+
+test('Out-of-stock products stay published but are excluded from the customer bill; legacy products stay available', async()=>{
+ const server=await import('../functions/domain.js'),client=await import('../src/domain.js'),x=d();
+ for(const domain of [client,server]){
+  const data=structuredClone(x),p=data.products.find(p=>p.id==='p1');
+  assert(domain.productAvailable(p));p.outOfStock=true;
+  assert.equal(p.visible,true);assert(!domain.productAvailable(p));
+  const bill=domain.calculate([{id:'p1',qty:1},{id:'p4',qty:1}],data);
+  assert.deepEqual(bill.lines.map(l=>l.id),['p4']);
+  assert.throws(()=>domain.createOrder({cart:[{id:'p1',qty:1},{id:'p4',qty:1}],user:customer,address,payment:'cash',data}),/نفدت كميتها/);
+  p.outOfStock=false;assert(domain.productAvailable(p));assert.equal(domain.calculate([{id:'p1',qty:1}],data).lines.length,1);
+ }
+});
+test('Start every review with zero stars; submit becomes available only after explicit selection for every item',async()=>{
+ const {blankReviewItems,reviewSelectionsReady}=await import('../src/domain.js');
+ const lines=[{id:'a'},{id:'b'}],items=blankReviewItems(lines);
+ assert.deepEqual(items.map(i=>i.stars),[0,0]);
+ assert.equal(reviewSelectionsReady(0,items,lines),false);
+ items[0].stars=3;assert.equal(reviewSelectionsReady(4,items,lines),false);
+ items[1].stars=1;assert.equal(reviewSelectionsReady(4,items,lines),true);
+ assert.equal(reviewSelectionsReady(0,items,lines),false);
+});

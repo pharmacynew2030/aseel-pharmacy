@@ -7,7 +7,7 @@ import {normalizeBarcode} from '../../functions/product-intake';
 import {collection,query,where,limit,getDocs} from 'firebase/firestore';
 import {db,call} from '../firebase';
 import {id} from '../domain';
-export const blankProduct=()=>({id:id(),name:'',en:'',price:0,category:'',visible:false,description:'',brand:'',barcode:'',image:'',images:[],descriptionEn:'',asset:null});
+export const blankProduct=()=>({id:id(),name:'',en:'',price:0,category:'',visible:false,outOfStock:false,description:'',brand:'',barcode:'',image:'',images:[],descriptionEn:'',asset:null});
 export const productMethods=[['إضافة يدوية','manual',Plus,'بيانات منتج جديد'],['استيراد Excel / CSV','import',Upload,'استيراد ومراجعة الملف'],['استيراد دفعة بالصور','photo-batch',Images,'استيراد منتجات مصورة مع مراجعة الأقسام'],['مسح الباركود','barcode',ScanBarcode,'كاميرا أو صورة أو قارئ باركود'],['إضافة بالصور والذكاء الاصطناعي','ocr',Camera,'استخراج نص العبوة عربياً وإنجليزياً'],['رفع صور متعددة','bulk',Images,'إنشاء مسودة منفصلة لكل صورة'],['مسودات المنتجات','draft',FileText,'استكمال المنتجات قبل نشرها']];
 export function BarcodeTool({onClose,onProduct}){
  const [code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[camera,setCamera]=useState(false);

@@ -154,6 +154,8 @@ test('Delivered real order preserves Arabic and English comments, product rating
  const comment='التوصيل ممتاز\nExcellent service!';
  const review=(uid='customer',extra={})=>svc.api({auth:{uid},data:{action:'review',orderId:order.id,service:4,items,comment,...extra}});
  await assert.rejects(review('other'),e=>e.code==='permission-denied');
+ await assert.rejects(review('customer',{service:0}));
+ await assert.rejects(review('customer',{items:[{...items[0],stars:0},items[1]]}));
  await assert.rejects(review('customer',{comment:'x'.repeat(2001)}));
  await assert.rejects(review('customer',{items:[{...items[0],comment:'x'.repeat(1001)},items[1]]}));
  assert.equal(db.docs.get('orders/order-1').review,undefined);
@@ -335,4 +337,37 @@ test('Admin can edit approved category art and replace it with uploaded art; for
  await save({...root,image:trusted+'new.webp'});
  assert.equal(db.docs.get('categories/'+root.id).image,trusted+'new.webp');
  await assert.rejects(save({...root,image:'https://evil.example/otc.webp'}),/راجع بيانات القسم/);
+});
+
+test('Manual out-of-stock status is persisted separately from visibility, checkout is rejected atomically, and clearing it restores ordering',async()=>{
+ const db=memoryDb(),svc=createService({db,auth:{},HttpsError,increment:x=>({$inc:x}),validImage:()=>true});
+ db.docs.set('staff/owner',{role:'owner',active:true,permissions:[]});
+ db.docs.set('staff/readonly',{role:'employee',active:true,permissions:['products'],actions:[]});
+ db.docs.set('settings/main',{branch:{lat:26.3,lng:43.9},radiusKm:5,deliveryReady:true,deliveryFee:500,freeThreshold:10000,payments:[{id:'cash',label:'Cash',enabled:true}],deliveryHours:{...defaultDeliveryHours(),enabled:false}});
+ db.docs.set('categories/milk',{id:'milk',name:'حليب',en:'Milk',parent:null});
+ const legacy={id:'milk-1',name:'حليب 1',en:'Milk 1',price:5425,category:'milk',visible:true,image:'https://example.invalid/milk.webp',description:'',brand:'Brand',ratingSum:4,ratingCount:1};
+ db.docs.set('products/milk-1',legacy);
+ const owner=(value,uid='owner')=>svc.api({auth:{uid},data:{action:'catalogChanges',changes:[{collection:'products',id:'milk-1',value}]}});
+ const client=(action,p={})=>svc.api({auth:{uid:'buyer',token:{email:'buyer@test.invalid',firebase:{sign_in_provider:'password'}}},data:{action,...p}});
+ await client('profile',{name:'Customer',phone:'+966500000012'});
+ await client('addresses',{addresses:[{id:'home',name:'Home',lat:26.3,lng:43.9}]});
+ const submit=requestId=>client('submit',{requestId,addressId:'home',payment:'cash',cart:[{id:'milk-1',qty:1}]});
+ const before=await submit('initial'),order=copy(db.docs.get('orders/'+before.id));
+ await assert.rejects(owner({...legacy,outOfStock:true},'readonly'),e=>e.code==='permission-denied');
+ await assert.rejects(owner({...legacy,outOfStock:'false'}),/راجع بيانات المنتج/);
+ await owner({...legacy,outOfStock:true});
+ const marked=db.docs.get('products/milk-1');
+ assert.equal(marked.outOfStock,true);assert.equal(marked.visible,true);assert.equal(marked.price,legacy.price);assert.equal(marked.image,legacy.image);assert.equal(marked.ratingCount,1);
+ assert.equal(db.docs.get('catalogMeta/main').version,1);
+ // Old clients may omit this new field; merging must not silently clear it.
+ await owner({...legacy,description:'Edited'});
+ assert.equal(db.docs.get('products/milk-1').outOfStock,true);
+ const saved=copy([...db.docs]);
+ await assert.rejects(submit('blocked'),/نفدت كميتها/);
+ assert.deepEqual([...db.docs],saved);
+ assert.deepEqual(db.docs.get('orders/'+before.id),order);
+ assert.equal((await submit('initial')).id,before.id);
+ await owner({...marked,outOfStock:false});
+ assert.equal(db.docs.get('products/milk-1').outOfStock,false);
+ const available=await submit('restored');assert.equal(db.docs.get('orders/'+available.id).lines[0].price,5425);
 });

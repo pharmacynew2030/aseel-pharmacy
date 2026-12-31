@@ -5,6 +5,8 @@ export const TIMEOUT='تم إلغاء الطلب لتجاوز الوقت الم�
 export const id=()=>globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2)+Date.now();
 export const money=n=>new Intl.NumberFormat('ar-SA',{style:'currency',currency:'SAR',maximumFractionDigits:2}).format(n/100);
 export const validQuantity=q=>Number.isInteger(q)&&q>0&&q<=999;
+export const productAvailable=p=>!!p&&p.visible!==false&&p.outOfStock!==true;
+export const OUT_OF_STOCK='بعض المنتجات نفدت كميتها. راجع السلة.';
 export function distanceKm(a,b){const r=x=>Math.PI*x/180;const dlat=r(b.lat-a.lat),dlon=r(b.lng-a.lng);const s=Math.sin(dlat/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dlon/2)**2;return 6371*2*Math.atan2(Math.sqrt(Math.min(s,1)),Math.sqrt(Math.max(0,1-s)));}
 export function inRange(address,settings){return settings.deliveryReady!==false&&!!address&&Number.isFinite(address.lat)&&Number.isFinite(address.lng)&&Math.abs(address.lat)<=90&&Math.abs(address.lng)<=180&&distanceKm(settings.branch,address)<=settings.radiusKm;}
 export function childrenOf(categories,parent){return categories.filter(c=>c.parent===parent).sort((a,b)=>(a.sort??0)-(b.sort??0));}
@@ -13,7 +15,7 @@ export function active(rule,now=Date.now()){return rule.enabled!==false&&(!rule.
 export function matches(rule,p,categories){return ((!rule.products?.length&&!rule.categories?.length)||rule.products?.includes(p.id)||rule.categories?.some(c=>descendantIds(categories,c).has(p.category))); }
 export function discount(rule,base){return Math.min(base,Math.max(0,rule.type==='fixed'?Math.round(rule.value):Math.round(base*rule.value/100)));}
 export function calculate(cart,data,user=null,selected=null,now=Date.now(),reserved=null){
- const lines=cart.flatMap(row=>{const p=data.products.find(x=>x.id===row.id&&x.visible!==false);if(!p||!validQuantity(row.qty))return [];let subtotal=p.price*row.qty;let offerDiscount=Math.max(0,...data.offers.filter(o=>active(o,now)&&matches(o,p,data.categories)).map(o=>discount(o,subtotal)));return [{id:p.id,name:p.name,en:p.en||'',price:p.price,qty:row.qty,subtotal,offerDiscount,net:subtotal-offerDiscount,asset:p.asset??null,image:p.image??null}]});
+ const lines=cart.flatMap(row=>{const p=data.products.find(x=>x.id===row.id&&productAvailable(x));if(!p||!validQuantity(row.qty))return [];let subtotal=p.price*row.qty;let offerDiscount=Math.max(0,...data.offers.filter(o=>active(o,now)&&matches(o,p,data.categories)).map(o=>discount(o,subtotal)));return [{id:p.id,name:p.name,en:p.en||'',price:p.price,qty:row.qty,subtotal,offerDiscount,net:subtotal-offerDiscount,asset:p.asset??null,image:p.image??null}]});
  const subtotal=lines.reduce((a,b)=>a+b.subtotal,0),offerDiscount=lines.reduce((a,b)=>a+b.offerDiscount,0),net=subtotal-offerDiscount;
  const visibleCoupons=data.coupons.filter(c=>active(c,now)&&(!c.phone||!!user?.id&&c.customerId===user.id));
  const applicable=visibleCoupons.filter(c=>(reserved===null||c.id===reserved)&&(!c.maxUses||(c.usedCount||0)-(reserved===c.id?1:0)<c.maxUses)&&(!c.maxPerCustomer||(user?.couponUses?.[c.id]||0)-(reserved===c.id?1:0)<c.maxPerCustomer)&&net>=c.min&&lines.some(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories))).map(c=>({...c,amount:discount(c,lines.filter(l=>matches(c,data.products.find(p=>p.id===l.id),data.categories)).reduce((a,b)=>a+b.net,0))})).filter(c=>c.amount>0).sort((a,b)=>b.amount-a.amount||a.id.localeCompare(b.id));
@@ -23,7 +25,7 @@ export function calculate(cart,data,user=null,selected=null,now=Date.now(),reser
 }
 export function addItem(cart,productId,qty){if(!validQuantity(qty))throw Error('كمية غير صالحة');const old=cart.find(x=>x.id===productId);if(old){const n=old.qty+qty;if(!validQuantity(n))throw Error('الكمية كبيرة');return cart.map(x=>x.id===productId?{...x,qty:n}:x);}return [...cart,{id:productId,qty}];}
 export function createOrder({cart,user,address,payment,data,selected,now=Date.now()}){
- if(!user)throw Error('سجّل الدخول أولاً');if(!inRange(address,data.settings))throw Error(OUTSIDE);if(!data.settings.payments.some(p=>p.id===payment&&p.enabled))throw Error('طريقة دفع غير متاحة');const bill=calculate(cart,data,user,selected,now);if(!bill.lines.length||bill.lines.length!==cart.length)throw Error('راجع المنتجات في السلة');
+ if(!user)throw Error('سجّل الدخول أولاً');if(!inRange(address,data.settings))throw Error(OUTSIDE);if(!data.settings.payments.some(p=>p.id===payment&&p.enabled))throw Error('طريقة دفع غير متاحة');if(cart.some(row=>data.products.some(p=>p.id===row.id&&p.outOfStock===true)))throw Error(OUT_OF_STOCK);const bill=calculate(cart,data,user,selected,now);if(!bill.lines.length||bill.lines.length!==cart.length)throw Error('راجع المنتجات في السلة');
  return {id:id(),number:String(100001+data.orders.length),userId:user.id,customer:{name:user.name,phone:user.phone},address:{...address},payment,status:'review',created:now,lines:bill.lines,bill,history:[{status:'review',at:now}],original:null,revision:null};
 }
 const move=(o,status,now,extra={})=>({...o,...extra,status,history:[...o.history,{status,at:now}]});

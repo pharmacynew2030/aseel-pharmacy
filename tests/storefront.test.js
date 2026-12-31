@@ -11,7 +11,7 @@ function fixture({demo=false}={}){
   offers:{o:{enabled:true,name:'Offer',type:'percent',value:10,start:'',end:'',products:[]}},
   banners:{b:{enabled:true,title:'Offer',offerId:'o',image:'https://res.cloudinary.com/mock/image/upload/one.webp'}},
   products:Object.fromEntries([
-   ...Array.from({length:4000},(_,i)=>['p'+String(i).padStart(5,'0'),{visible:true,name:'Product '+i,price:1000,category:'c',image:'',barcode:'not needed',description:'not needed',privateNote:'never'}]),
+   ...Array.from({length:4000},(_,i)=>['p'+String(i).padStart(5,'0'),{visible:true,outOfStock:i===0,name:'Product '+i,price:1000,category:'c',image:'',barcode:'not needed',description:'not needed',privateNote:'never'}]),
    ...Array.from({length:6},(_,i)=>['aseel-test-'+i,{visible:true,demo:true,category:'aseel-test-category',name:'Demo '+i,price:1000}]),
    ['000-draft',{visible:false,name:'hidden',privateNote:'never'}]
   ])
@@ -27,7 +27,7 @@ function fixture({demo=false}={}){
 }
 test('public homepage with 4000 products reads a bounded page; no private records or product detail fields',async()=>{
  const {db,calls}=fixture(),v=await loadStorefront(db,1700000000000);
- assert.equal(v.products.length,6);assert(v.products.every(p=>!p.demo&&p.visible));
+ assert.equal(v.products.length,6);assert(v.products.every(p=>!p.demo&&p.visible));assert.equal(v.products[0].outOfStock,true);assert.equal(v.products[1].outOfStock,false);
  assert(!JSON.stringify(v).includes('privateNote'));assert(!JSON.stringify(v).includes('internalSecret'));assert(!JSON.stringify(v).includes('barcode'));
  assert.equal(v.catalogVersion,14);assert.equal(v.firstImage,'https://res.cloudinary.com/mock/image/upload/one.webp');
  assert.deepEqual(calls.filter(c=>c.name==='products').map(c=>c.limit),[12]);

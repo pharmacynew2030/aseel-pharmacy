@@ -9,7 +9,7 @@ const SETTINGS=['mapProvider','deliveryHours','name','nameEn','logo','phone','br
 const CATEGORY=['name','en','parent','image','asset','sort','demo','created','at'];
 const OFFER=['name','nameEn','type','value','enabled','categories','products','start','end','demo','created','at'];
 const BANNER=['title','titleEn','subtitle','subtitleEn','enabled','offerId','image','images','asset','created','at'];
-const PRODUCT=['name','en','price','category','visible','image','asset','demo'];
+const PRODUCT=['name','en','price','category','visible','outOfStock','image','asset','demo'];
 const byDate=(a,b)=>(b.created||b.at||0)-(a.created||a.at||0)||a.id.localeCompare(b.id);
 
 // Read-only, public fields only. The first screen never reads the whole product collection.
