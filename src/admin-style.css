@@ -192,3 +192,13 @@ html[dir=rtl] .admin-app .input-with-icon svg{right:13px;left:auto}
 .stock-option strong{display:block;color:#a61f31}
 .stock-option small{display:block;color:#53647a;font-weight:400;line-height:1.6;margin-top:3px}
 .admin-stock-badge{display:block;width:max-content;max-width:100%;margin-top:5px;padding:3px 9px;border:1px solid #efc4ca;background:#fff4f4;color:#a61f31;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+
+/* The switch is a saved setting; these badges show the actual promotion state. */
+.admin-app .promotion-state{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:98px}
+.admin-app .promotion-status{display:inline-flex;align-items:center;justify-content:center;padding:5px 11px;font-size:12px;font-weight:800;border-radius:20px;line-height:1.35;border:1px solid #c8d2e0;color:#43536b;background:#f0f3f8;white-space:nowrap}
+.admin-app .promotion-status.active{color:#16633b;background:#e5f7ec;border-color:#a6d9b9}
+.admin-app .promotion-status.expired,.admin-app .promotion-status.invalid{color:#b42332;background:#fff0f1;border-color:#f1b4ba}
+.admin-app .promotion-status.scheduled{color:#855c05;background:#fff5d6;border-color:#ebd195}
+.admin-app .promotion-state small{font-size:11px;color:#576a87;line-height:1.5}
+.admin-app .promotion-edit-status{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border:1px solid #d2ddeb;border-radius:9px;background:#f6f8fc;margin-bottom:12px}
+.admin-app .promotion-edit-status>span{font-weight:700;font-size:13px;padding-top:5px}
